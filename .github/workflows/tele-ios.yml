@@ -1,0 +1,106 @@
+name: Tele iOS debug build
+
+on:
+  workflow_dispatch:
+    inputs:
+      abi:
+        description: 'Native ABI target (arm64-v8a, armeabi-v7a, x86_64, comma-separated, or universal)'
+        required: false
+        default: 'arm64-v8a'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tele-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Tele iOS debug APK
+    runs-on: ubuntu-latest
+    env:
+      CCACHE_COMPILERCHECK: "%compiler% -dumpmachine; %compiler% -dumpversion"
+      CCACHE_HARDLINK: "true"
+      CCACHE_NOHASHDIR: "true"
+      CCACHE_MAXSIZE: "2G"
+      TELEGRAM_APP_ID: ${{ secrets.TELEGRAM_API_ID }}
+      TELEGRAM_APP_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+      LOCAL_PROPERTIES: ${{ secrets.LOCAL_PROPERTIES }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Apply media submodule patch
+        run: git -C TMessagesProj_Modules/media apply "$GITHUB_WORKSPACE/docs/patches/0001-drop-legacy-kotlin-android-apply-for-AGP9-built-in-K.patch"
+
+      - name: Create missing media3 consumer proguard files
+        run: for m in container database decoder exoplayer_dash exoplayer_hls session effect muxer transformer inspector inspector_frame; do touch "TMessagesProj_Modules/media/libraries/$m/proguard-rules.txt"; done
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        continue-on-error: true
+        with:
+          append-timestamp: false
+          max-size: 2G
+          key: ccache-teleios-${{ hashFiles('TMessagesProj/jni/**', 'TMessagesProj/jni/CMakeLists.txt') }}
+          restore-keys: ccache-teleios-
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Android SDK Tools
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "build-tools;36.0.0 ndk;27.2.12479018 platforms;android-36"
+
+      - name: Configure Android SDK Path
+        run: |
+          echo "sdk.dir=${ANDROID_HOME}" >> local.properties
+
+      - name: Tune Gradle JVM args to runner memory
+        run: |
+          MEMORY_KB=$(awk '/MemTotal/ {print $2}' /proc/meminfo)
+          MEMORY_GB=$((MEMORY_KB / 1024 / 1024))
+          echo "Detected memory size: ${MEMORY_GB}GB"
+          if [ $MEMORY_GB -ge 12 ]; then
+            sed -i '/^org\.gradle\.jvmargs=/d' gradle.properties
+            echo "org.gradle.jvmargs=-Xmx8G -XX:MaxMetaspaceSize=2G -XX:+UseParallelGC -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8" >> gradle.properties
+          fi
+
+      - name: Verify Telegram API secrets
+        run: |
+          if [ -z "$TELEGRAM_APP_ID" ]; then
+            echo "::error::Secret TELEGRAM_API_ID is empty or missing. Set it in Repository Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          if [ -z "$TELEGRAM_APP_HASH" ]; then
+            echo "::error::Secret TELEGRAM_API_HASH is empty or missing. Set it in Repository Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          echo "Telegram API credentials present (TELEGRAM_APP_ID length ${#TELEGRAM_APP_ID})."
+
+      - name: Build Tele iOS (debug APK)
+        env:
+          COMMIT_ID: ${{ github.sha }}
+          NATIVE_TARGET: ${{ inputs.abi || 'arm64-v8a' }}
+        run: |
+          export BUILD_TIMESTAMP=$(git log -1 --format=%ct)
+          ./gradlew --build-cache :TMessagesProj:assembleDebug
+
+      - name: Upload Tele iOS APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TeleiOS-debug-${{ github.run_number }}
+          path: |
+            TMessagesProj/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 14
