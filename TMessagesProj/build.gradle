@@ -5,9 +5,15 @@ plugins {
     id 'com.android.application'
     id 'org.telegram.build-plugin'
     id 'org.telegram.build-app-plugin'
-    id 'com.google.gms.google-services'
-    id 'com.google.firebase.crashlytics'
     id 'idea'
+}
+
+// Tele iOS: apply the Firebase plugins only when google-services.json exists.
+// The identity fork ships without it, so debug builds must not fail on its absence.
+def hasGoogleServices = project.file('google-services.json').exists()
+if (hasGoogleServices) {
+    apply plugin: 'com.google.gms.google-services'
+    apply plugin: 'com.google.firebase.crashlytics'
 }
 
 idea {
@@ -65,6 +71,10 @@ if (properties != null) {
 keystorePwd = keystorePwd ?: System.getenv('KEYSTORE_PASS')
 alias = alias ?: System.getenv('ALIAS_NAME')
 pwd = pwd ?: System.getenv('ALIAS_PASS')
+
+// Tele iOS: fall back to the auto-generated debug keystore when release
+// keystore credentials are not provided (local or CI debug builds).
+def hasReleaseKeystore = keystorePwd != null && alias != null && pwd != null
 
 configurations.all {
     exclude group: 'com.google.firebase', module: 'firebase-core'
@@ -246,7 +256,7 @@ android {
             debuggable = true
             jniDebuggable = true
             multiDexEnabled = true
-            signingConfig = signingConfigs.release
+            signingConfig = hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
         }
 
         staging {
@@ -260,7 +270,7 @@ android {
                 proguardFiles 'proguard-turbo-base.pro'
             }
             matchingFallbacks = ['release', 'staging', 'debug']
-            signingConfig = signingConfigs.release
+            signingConfig = hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
         }
 
         release {
@@ -274,7 +284,7 @@ android {
                 proguardFiles 'proguard-turbo-base.pro'
             }
             matchingFallbacks = ['release', 'staging', 'debug']
-            signingConfig = signingConfigs.release
+            signingConfig = hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
         }
     }
 
@@ -286,7 +296,7 @@ android {
 androidComponents {
     onVariants(selector().all()) { variant ->
         variant.outputs.forEach { output ->
-            String gramName = isTurboBase ? 'NagramXTurbo_base' : 'NagramXTurbo'
+            String gramName = isTurboBase ? 'TeleiOS_base' : 'TeleiOS'
             String first = String.format('%s-v%s-%s', gramName, verName, verCode)
             output.outputFileName.set(
                 output.outputFileName.get()
