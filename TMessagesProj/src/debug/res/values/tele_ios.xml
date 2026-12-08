@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tele iOS identity: overrides @string/NagramX (the launcher label used
+         by AndroidManifest) for debug builds. Upstream keeps Nagram X Turbo. -->
+    <string name="NagramX" translatable="false">Tele iOS</string>
+</resources>
