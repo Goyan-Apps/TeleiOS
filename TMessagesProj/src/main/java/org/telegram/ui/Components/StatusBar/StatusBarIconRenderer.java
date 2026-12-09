@@ -95,7 +95,7 @@ public final class StatusBarIconRenderer {
         float r = size * 0.40f; // kept small enough that arcs + stroke stay inside the slot
         float cx = x + size / 2f;
         Paint paint = stroke(color, size * 0.155f);
-        float baseAlpha = dimmed ? (int) (255 * 0.55f) : 255;
+        int baseAlpha = dimmed ? (int) (255 * 0.55f) : 255;
         for (int i = 2; i >= 1; i--) {
             float radius = r * (0.52f + 0.40f * i / 2f); // i=2 -> 0.92r, still inside the slot
             arcRect.set(cx - radius, centerY - radius, cx + radius, centerY + radius);

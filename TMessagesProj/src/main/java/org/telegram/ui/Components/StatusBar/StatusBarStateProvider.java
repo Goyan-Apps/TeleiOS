@@ -470,7 +470,7 @@ public final class StatusBarStateProvider {
                 "android:fine_location",
                 "android:coarse_location"
             };
-            java.util.Executor executor = command -> {
+            java.util.concurrent.Executor executor = command -> {
                 if (Looper.myLooper() == Looper.getMainLooper()) {
                     command.run();
                 } else {
