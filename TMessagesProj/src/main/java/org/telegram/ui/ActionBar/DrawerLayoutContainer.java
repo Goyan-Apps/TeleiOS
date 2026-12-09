@@ -23,6 +23,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.statusbar.StatusBarConfig;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.FileLog;
 
@@ -195,7 +196,11 @@ public class DrawerLayoutContainer extends FrameLayout {
         final Insets systemAndImeInsets = AndroidUtilities.getDefaultWindowInsets(insets, true);
 
         if (!systemAndCutoutInsets.equals(systemInsets) || !systemAndCutoutAndImeInsets.equals(systemAndImeInsets)) {
-            AndroidUtilities.statusBarHeight = systemInsets.top;
+            // Tele iOS: while the custom iOS status bar is active the system bar is hidden
+            // (its inset top becomes 0), so substitute our bar height — never smaller than
+            // the real cutout inset or the device's original bar, so layout never shifts
+            // and content never goes under the camera.
+            AndroidUtilities.statusBarHeight = StatusBarConfig.applyCustomTopInset(systemInsets.top);
             AndroidUtilities.navigationBarHeight = systemInsets.bottom;
 
             systemAndCutoutInsets = systemInsets;
