@@ -64,7 +64,7 @@ public final class StatusBarController implements StatusBarConfig.Listener {
             showSystemBar();
         } catch (Throwable ignore) {}
         StatusBarConfig.get().removeListener(this);
-        StatusBarStateProvider.get().detach(launchActivity);
+        StatusBarStateProvider.get().detach();
         activity = null;
     }
 
@@ -96,7 +96,7 @@ public final class StatusBarController implements StatusBarConfig.Listener {
         overlay = new StatusBarOverlayView(activity, false);
         root.addView(overlay, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
-            FrameLayout.LayoutParams.TOP));
+            android.view.Gravity.TOP));
     }
 
     private void removeOverlay() {
@@ -118,7 +118,7 @@ public final class StatusBarController implements StatusBarConfig.Listener {
             final View decor = window.getDecorView();
             decor.postDelayed(() -> {
                 try {
-                    Window.InsetsController controller = window.getInsetsController();
+                    android.view.WindowInsetsController controller = window.getInsetsController();
                     if (controller != null) {
                         controller.hide(WindowInsets.Type.statusBars());
                         systemBarHidden = true;
@@ -141,7 +141,7 @@ public final class StatusBarController implements StatusBarConfig.Listener {
         final Window window = activity.getWindow();
         try {
             if (Build.VERSION.SDK_INT >= 30) {
-                Window.InsetsController controller = window.getInsetsController();
+                android.view.WindowInsetsController controller = window.getInsetsController();
                 if (controller != null) {
                     controller.show(WindowInsets.Type.statusBars());
                 }

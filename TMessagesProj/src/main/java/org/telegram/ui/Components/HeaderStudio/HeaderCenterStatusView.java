@@ -80,7 +80,7 @@ public class HeaderCenterStatusView extends FrameLayout implements NotificationC
 
         statusText = new TextView(context);
         statusText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 14); // ~30% smaller than the 20dp header title
-        statusText.setTextColor(Theme.getColor(Theme.key_actionBarDefaultTitle, null));
+        statusText.setTextColor(Theme.getColor(Theme.key_actionBarDefaultTitle));
         statusText.setTypeface(AndroidUtilities.bold());
         statusText.setSingleLine(true);
         content.addView(statusText, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -250,6 +250,6 @@ public class HeaderCenterStatusView extends FrameLayout implements NotificationC
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
-        statusText.setTextColor(Theme.getColor(Theme.key_actionBarDefaultTitle, null));
+        statusText.setTextColor(Theme.getColor(Theme.key_actionBarDefaultTitle));
     }
 }
