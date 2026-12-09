@@ -176,7 +176,7 @@ public final class StatusBarStateProvider {
         NETWORK_TYPE_LABELS.put(TelephonyManager.NETWORK_TYPE_HSPAP, "3G");
         NETWORK_TYPE_LABELS.put(TelephonyManager.NETWORK_TYPE_TD_SCDMA, "3G");
         NETWORK_TYPE_LABELS.put(TelephonyManager.NETWORK_TYPE_LTE, "4G");
-        NETWORK_TYPE_LABELS.put(TelephonyManager.NETWORK_TYPE_LTE_CA, "4G");
+        NETWORK_TYPE_LABELS.put(19, "4G"); // NETWORK_TYPE_LTE_CA (constant absent from SDK 36)
         NETWORK_TYPE_LABELS.put(TelephonyManager.NETWORK_TYPE_NR, "5G"); // compile-time constant, safe on all devices
     }
 
@@ -364,14 +364,6 @@ public final class StatusBarStateProvider {
                 @Override
                 public void onServiceStateChanged(ServiceState serviceState) {
                     serviceInService = serviceState != null && serviceState.getState() == ServiceState.STATE_IN_SERVICE;
-                    if (serviceState != null && Build.VERSION.SDK_INT >= 24) {
-                        try {
-                            int type = serviceState.getDataNetworkType();
-                            if (type != TelephonyManager.NETWORK_TYPE_UNKNOWN) {
-                                lastNetworkType = type;
-                            }
-                        } catch (Throwable ignore) {}
-                    }
                     updateCellular();
                     updateNetworkLabel();
                     mainHandler.removeCallbacks(notifyRunnable);
@@ -448,10 +440,15 @@ public final class StatusBarStateProvider {
     /**
      * Watches ACTIVE location usage through AppOps. This is exactly what the iOS
      * location arrow represents: something is using location RIGHT NOW. A merely
-     * enabled location setting never lights the icon up. If the platform refuses
-     * the watcher the icon simply stays hidden (honest unknown).
+     * enabled location setting never lights the icon up. The public active-watching
+     * API exists from Android 11 (API 30); on older devices the arrow simply falls
+     * back to Telegram's own live-location sharing, and if the platform refuses the
+     * watcher the icon stays hidden (honest unknown).
      */
     private void registerActiveLocationWatcher() {
+        if (Build.VERSION.SDK_INT < 30) {
+            return;
+        }
         try {
             appOpsManager = (AppOpsManager) appContext.getSystemService(Context.APP_OPS_SERVICE);
             if (appOpsManager == null) {
@@ -459,8 +456,7 @@ public final class StatusBarStateProvider {
             }
             activeLocationListener = new AppOpsManager.OnOpActiveChangedListener() {
                 @Override
-                public void onActiveStateChanged(int op, String packageName, int uid, boolean active) {
-                    // called on the main thread
+                public void onOpActiveChanged(String op, int uid, String packageName, boolean active) {
                     if (active) {
                         activeLocationCount++;
                     } else if (activeLocationCount > 0) {
@@ -470,11 +466,18 @@ public final class StatusBarStateProvider {
                     notifyChanged();
                 }
             };
-            int[] ops = new int[] {
-                AppOpsManager.OP_COARSE_LOCATION,
-                AppOpsManager.OP_FINE_LOCATION
+            String[] ops = new String[] {
+                "android:fine_location",
+                "android:coarse_location"
             };
-            appOpsManager.startWatchingActive(ops, activeLocationListener); // deprecated all-package watcher
+            java.util.Executor executor = command -> {
+                if (Looper.myLooper() == Looper.getMainLooper()) {
+                    command.run();
+                } else {
+                    mainHandler.post(command);
+                }
+            };
+            appOpsManager.startWatchingActive(ops, executor, activeLocationListener);
             activeLocationWatching = true;
         } catch (Throwable t) {
             activeLocationWatching = false;
