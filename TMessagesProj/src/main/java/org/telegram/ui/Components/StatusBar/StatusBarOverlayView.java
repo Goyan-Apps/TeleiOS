@@ -82,8 +82,13 @@ public class StatusBarOverlayView extends View implements StatusBarConfig.Listen
             height = dp(Math.max(18, StatusBarConfig.get().getInt(StatusBarConfig.K_BAR_HEIGHT) > 0
                 ? StatusBarConfig.get().getInt(StatusBarConfig.K_BAR_HEIGHT) : 24));
         } else {
-            // exactly the space the insets system reserved — no double padding, no overlap
-            height = AndroidUtilities.statusBarHeight;
+            // exactly the space the insets system reserved — no double padding, no overlap.
+            // Before the first insets dispatch AndroidUtilities.statusBarHeight is still 0;
+            // fall back to the remembered device height so the bar is never zero-height
+            // at launch (the root cause of a "missing" bar on the very first frames).
+            height = AndroidUtilities.statusBarHeight > 0
+                ? AndroidUtilities.statusBarHeight
+                : StatusBarConfig.getDeviceStatusBarHeight();
         }
         setMeasuredDimension(width, Math.max(0, height));
     }
@@ -155,12 +160,12 @@ public class StatusBarOverlayView extends View implements StatusBarConfig.Listen
         textPaint.setTextAlign(Paint.Align.LEFT);
         textPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
 
-        // battery percentage text (iOS 15 style: number left of the battery glyph)
+        // battery percentage text (iOS 15 style: "NN%" left of the battery glyph)
         boolean showBatteryPercent = c.getBool(StatusBarConfig.K_SHOW_BATTERY_PERCENT)
             && c.getBool(StatusBarConfig.K_SHOW_BATTERY);
         String percentText = null;
         if (showBatteryPercent && state.batteryLevel >= 0) {
-            percentText = String.valueOf(state.batteryLevel);
+            percentText = state.batteryLevel + "%";
         }
 
         float centerY = height / 2f + offsetV;

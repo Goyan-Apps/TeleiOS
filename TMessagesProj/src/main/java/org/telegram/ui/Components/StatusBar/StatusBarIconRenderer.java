@@ -186,12 +186,12 @@ public final class StatusBarIconRenderer {
         return size * 0.62f;
     }
 
-    /** Slot width of the VPN letter badge. */
+    /** Slot width of the VPN letter badge (text size in px — size is already px). */
     public static float vpnWidth(float size) {
         Paint text = fillPaint;
         text.reset();
         text.setAntiAlias(true);
-        text.setTextSize(dp(vpnTextSize(size)));
+        text.setTextSize(vpnTextSize(size));
         text.setTypeface(MEDIUM);
         return (float) Math.ceil(text.measureText("VPN"));
     }
@@ -203,7 +203,7 @@ public final class StatusBarIconRenderer {
         text.setAntiAlias(true);
         text.setStyle(Paint.Style.FILL);
         text.setColor(color);
-        float textSize = dp(vpnTextSize(size));
+        float textSize = vpnTextSize(size);
         text.setTextSize(textSize);
         text.setTypeface(MEDIUM);
         float width = text.measureText("VPN");
@@ -217,7 +217,7 @@ public final class StatusBarIconRenderer {
         return size * 0.62f;
     }
 
-    /** Slot width of the network label ("5G", "4G", "3G", "E", "G"). */
+    /** Slot width of the network label ("5G", "4G", "3G", "E", "G") — text size in px. */
     public static float networkWidth(float size, String label) {
         if (label == null || label.isEmpty()) {
             return 0;
@@ -225,7 +225,7 @@ public final class StatusBarIconRenderer {
         Paint text = fillPaint;
         text.reset();
         text.setAntiAlias(true);
-        text.setTextSize(dp(networkTextSize(size)));
+        text.setTextSize(networkTextSize(size));
         text.setTypeface(MEDIUM);
         return (float) Math.ceil(text.measureText(label));
     }
@@ -240,7 +240,7 @@ public final class StatusBarIconRenderer {
         text.setAntiAlias(true);
         text.setStyle(Paint.Style.FILL);
         text.setColor(color);
-        float textSize = dp(networkTextSize(size));
+        float textSize = networkTextSize(size);
         text.setTextSize(textSize);
         text.setTypeface(MEDIUM);
         float width = text.measureText(label);
@@ -280,24 +280,27 @@ public final class StatusBarIconRenderer {
 
     /** Battery slot width at the given drawn size (body + nub). */
     public static float batteryWidth(float size) {
-        return size * 1.22f + dp(1) + size * 0.09f;
+        return size * 1.48f + dp(1) + size * 0.10f;
     }
 
     /**
-     * Battery: iOS rounded outline + fill + nub. Green + lightning when charging,
-     * red when low. The percentage (iOS 15 style, drawn next to the glyph) is
-     * handled by the caller.
+     * Battery: iOS rounded outline + fill + nub, sized to visually match the other
+     * status icons: body height 72% of the icon size (comparable to the Wi-Fi, alarm
+     * and vibration glyphs), body:height ratio ≈ 2:1 like the iPhone indicator, and
+     * an outline stroke consistent with the neighboring icons. Green + lightning when
+     * charging, red when low. The percentage (iOS 15 style, drawn next to the glyph)
+     * is handled by the caller.
      */
     public static float drawBattery(Canvas canvas, float x, float centerY, float size, int color,
                                     int levelPercent, boolean charging, float dimAlpha) {
-        float bodyH = size * 0.58f;
-        float bodyW = size * 1.22f;
-        float nubW = size * 0.09f;
-        float radius = bodyH * 0.34f;
+        float bodyH = size * 0.72f;
+        float bodyW = size * 1.48f;
+        float nubW = size * 0.10f;
+        float radius = bodyH * 0.32f;
         float top = centerY - bodyH / 2f;
         float left = x;
-        // outline (dimmed like iOS)
-        Paint outline = stroke(color, Math.max(1f, size * 0.10f));
+        // outline (dimmed like iOS) — same stroke weight family as the alarm/wifi glyphs
+        Paint outline = stroke(color, Math.max(1f, size * 0.115f));
         outline.setAlpha((int) (255 * dimAlpha));
         rect.set(left, top, left + bodyW, top + bodyH);
         canvas.drawRoundRect(rect, radius, radius, outline);
@@ -305,7 +308,7 @@ public final class StatusBarIconRenderer {
         int fillColor = charging ? 0xFF34C759 : (levelPercent <= 20 && levelPercent >= 0 ? 0xFFFF3B30 : color);
         float fillFraction = Math.max(0f, Math.min(1f, levelPercent / 100f));
         if (fillFraction > 0.04f) {
-            float inset = Math.max(dp(1.6f), size * 0.095f);
+            float inset = Math.max(dp(1.8f), size * 0.105f);
             float fillW = (bodyW - inset * 2) * fillFraction;
             Paint fillPaint2 = fill(fillColor);
             rect.set(left + inset, top + inset, left + inset + fillW, top + bodyH - inset);

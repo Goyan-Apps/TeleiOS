@@ -7486,6 +7486,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     @Override
     protected void onResume() {
         super.onResume();
+        // Tele iOS: re-assert the custom status bar — the system may have re-shown the
+        // real bar while we were backgrounded, and the overlay must recover without
+        // any user interaction (no Studio toggle needed).
+        StatusBarController.get().onLaunchActivityResumed();
         HiddenChatsHelper.onAppResumeAll();
         WidgetMedia.onAppPaused(false);
         isResumed = true;

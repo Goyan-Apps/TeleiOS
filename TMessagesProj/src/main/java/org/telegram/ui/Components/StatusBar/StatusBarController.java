@@ -41,6 +41,19 @@ public final class StatusBarController implements StatusBarConfig.Listener {
     private StatusBarOverlayView overlay;
     private boolean systemBarHidden;
     private View.OnSystemUiVisibilityChangeListener externalFullscreenListener;
+    /**
+     * Timestamp of the last bar-visibility change WE performed. Hiding the system bar
+     * through WindowInsetsController (API 30+) makes the system translate the new insets
+     * state back into the legacy systemUiVisibility and dispatch a change event that
+     * contains SYSTEM_UI_FLAG_FULLSCREEN — exactly what a PhotoViewer-style external
+     * fullscreen request also produces. Without this window the controller interpreted
+     * its OWN hide as an external fullscreen and hid the freshly installed overlay,
+     * which made the custom bar disappear at every launch and only reappear after a
+     * Studio toggle re-ran apply(). Events inside this window are our own echoes.
+     */
+    private long ownChangeAtMs;
+    private static final long OWN_CHANGE_SUPPRESS_MS = 450;
+    private Runnable pendingHideRunnable;
 
     private StatusBarController() {}
 
@@ -48,7 +61,7 @@ public final class StatusBarController implements StatusBarConfig.Listener {
         activity = launchActivity;
         StatusBarConfig.get().addListener(this);
         try {
-            apply();
+            apply(false);
         } catch (Throwable t) {
             FileLog.e(t);
             disableAfterError();
@@ -68,7 +81,7 @@ public final class StatusBarController implements StatusBarConfig.Listener {
         activity = null;
     }
 
-    private void apply() {
+    private void apply(boolean fromResume) {
         if (activity == null || activity.isFinishing()) {
             return;
         }
@@ -78,13 +91,13 @@ public final class StatusBarController implements StatusBarConfig.Listener {
             return;
         }
         installOverlay();
-        hideSystemBar();
+        hideSystemBar(fromResume);
         installExternalFullscreenListener();
     }
 
     private void installOverlay() {
         if (overlay != null) {
-            overlay.setVisibility(View.VISIBLE);
+            updateOverlayVisibility();
             return;
         }
         // android.R.id.content hosts the activity root; adding there puts the overlay
@@ -97,6 +110,36 @@ public final class StatusBarController implements StatusBarConfig.Listener {
         root.addView(overlay, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
             android.view.Gravity.TOP));
+        updateOverlayVisibility();
+    }
+
+    /**
+     * Shows the overlay unless an external component (photo viewer, story recorder…)
+     * currently requests fullscreen — decided from the CURRENT legacy systemUiVisibility
+     * state, never from change events, so re-asserting visibility during config changes
+     * or resumes can never fight an active fullscreen surface.
+     */
+    private void updateOverlayVisibility() {
+        if (overlay == null) {
+            return;
+        }
+        boolean externalFullscreen = isExternalFullscreenActive();
+        if (overlay.getVisibility() != (externalFullscreen ? View.GONE : View.VISIBLE)) {
+            overlay.setVisibility(externalFullscreen ? View.GONE : View.VISIBLE);
+        }
+    }
+
+    private boolean isExternalFullscreenActive() {
+        if (activity == null) {
+            return false;
+        }
+        try {
+            int vis = activity.getWindow().getDecorView().getSystemUiVisibility();
+            return (vis & View.SYSTEM_UI_FLAG_FULLSCREEN) != 0
+                || (vis & View.SYSTEM_UI_FLAG_HIDE_NAVIGATION) != 0;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     private void removeOverlay() {
@@ -109,25 +152,39 @@ public final class StatusBarController implements StatusBarConfig.Listener {
         overlay = null;
     }
 
-    private void hideSystemBar() {
-        if (systemBarHidden) {
+    /**
+     * @param force true when re-asserting after resume: the system may have re-shown
+     *              the real status bar while backgrounded, so the hide is re-issued
+     *              even if we believe it is already hidden. Regular config changes
+     *              keep the guard to avoid needless insets churn.
+     */
+    private void hideSystemBar(boolean force) {
+        if (!force && systemBarHidden) {
             return;
         }
         final Window window = activity.getWindow();
         if (Build.VERSION.SDK_INT >= 30) {
             final View decor = window.getDecorView();
-            decor.postDelayed(() -> {
+            if (pendingHideRunnable != null) {
+                decor.removeCallbacks(pendingHideRunnable);
+            }
+            // On first install the overlay must be visible immediately; the system bar
+            // is dismissed right after, without a visible gap.
+            pendingHideRunnable = () -> {
                 try {
                     android.view.WindowInsetsController controller = window.getInsetsController();
                     if (controller != null) {
+                        ownChangeAtMs = android.os.SystemClock.elapsedRealtime();
                         controller.hide(WindowInsets.Type.statusBars());
                         systemBarHidden = true;
                     }
                 } catch (Throwable t) {
                     FileLog.e(t);
                 }
-            }, 120);
+            };
+            decor.postDelayed(pendingHideRunnable, 120);
         } else {
+            ownChangeAtMs = android.os.SystemClock.elapsedRealtime();
             window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
             systemBarHidden = true;
         }
@@ -141,11 +198,17 @@ public final class StatusBarController implements StatusBarConfig.Listener {
         final Window window = activity.getWindow();
         try {
             if (Build.VERSION.SDK_INT >= 30) {
+                if (pendingHideRunnable != null) {
+                    window.getDecorView().removeCallbacks(pendingHideRunnable);
+                    pendingHideRunnable = null;
+                }
                 android.view.WindowInsetsController controller = window.getInsetsController();
                 if (controller != null) {
+                    ownChangeAtMs = android.os.SystemClock.elapsedRealtime();
                     controller.show(WindowInsets.Type.statusBars());
                 }
             } else {
+                ownChangeAtMs = android.os.SystemClock.elapsedRealtime();
                 window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
             }
         } catch (Throwable ignore) {}
@@ -154,6 +217,8 @@ public final class StatusBarController implements StatusBarConfig.Listener {
     /**
      * PhotoViewer / StoryRecorder / GroupCall request fullscreen through the legacy
      * systemUiVisibility flags — hide our overlay while those are active.
+     * Events that are merely the system's echo of OUR OWN hide()/show() are recognized
+     * by the timestamp window and never treated as external fullscreen requests.
      */
     private void installExternalFullscreenListener() {
         if (externalFullscreenListener != null) {
@@ -165,12 +230,39 @@ public final class StatusBarController implements StatusBarConfig.Listener {
                 if (overlay == null) {
                     return;
                 }
+                if (android.os.SystemClock.elapsedRealtime() - ownChangeAtMs < OWN_CHANGE_SUPPRESS_MS) {
+                    // echo of our own bar-visibility change: our overlay must stay shown
+                    updateOverlayVisibility();
+                    return;
+                }
                 boolean externalFullscreen = (visibility & View.SYSTEM_UI_FLAG_FULLSCREEN) != 0
                     || (visibility & View.SYSTEM_UI_FLAG_HIDE_NAVIGATION) != 0;
-                overlay.setVisibility(externalFullscreen ? View.GONE : View.VISIBLE);
+                if (overlay.getVisibility() != (externalFullscreen ? View.GONE : View.VISIBLE)) {
+                    overlay.setVisibility(externalFullscreen ? View.GONE : View.VISIBLE);
+                }
             } catch (Throwable ignore) {}
         };
         decor.setOnSystemUiVisibilityChangeListener(externalFullscreenListener);
+    }
+
+    /**
+     * Re-asserts the whole feature when the activity resumes: the system (or another
+     * app surface such as a permission dialog) may have re-shown the real status bar
+     * while we were backgrounded, and the overlay may have been torn down implicitly.
+     * This makes the custom bar recover after returning from the background without
+     * any user interaction.
+     */
+    public void onLaunchActivityResumed() {
+        LaunchActivity current = activity;
+        if (current == null || current.isFinishing()) {
+            return;
+        }
+        try {
+            apply(true);
+        } catch (Throwable t) {
+            FileLog.e(t);
+            disableAfterError();
+        }
     }
 
     private void disableAfterError() {
@@ -190,7 +282,7 @@ public final class StatusBarController implements StatusBarConfig.Listener {
             return;
         }
         try {
-            apply();
+            apply(false);
         } catch (Throwable t) {
             FileLog.e(t);
             disableAfterError();
