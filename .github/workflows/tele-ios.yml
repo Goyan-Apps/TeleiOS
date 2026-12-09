@@ -85,13 +85,13 @@ jobs:
         env:
           # public certificate fingerprint of the permanent Tele iOS signing key —
           # repo variable overrides this literal when present
-          EXPECTED_FINGERPRINT: ${{ vars.TELEIOS_SIGNING_FINGERPRINT || '533BA729ACEDEC26DF8BA228E694DD0EC6758A4C013CFD75705BEC9C54995F2F' }}
+          EXPECTED_FINGERPRINT: ${{ vars.TELEIOS_SIGNING_FINGERPRINT || '0D04CC6BC4CC8C9534674FD0BB34537534F24FBFC28D89FDCA1C19162B15A842' }}
         run: |
           set -e
           mkdir -p ~/.android
           STORE="$HOME/.android/debug.keystore"
           RECORD="$HOME/.android-signing/fingerprint.txt"
-          FP() { keytool -list -v -keystore "$STORE" -storepass android -alias androiddebugkey 2>/dev/null | grep 'SHA256:' | head -1 | awk '{print $2}'; }
+          FP() { keytool -list -v -keystore "$STORE" -storepass android -alias androiddebugkey 2>/dev/null | grep 'SHA256:' | head -1 | awk '{print $2}' | tr -d ':'; }
           if [ -n "$EXPECTED_FINGERPRINT" ] && [ ! -f "$STORE" ]; then
             echo "::error::The pinned signing keystore is missing (Actions cache lost). Refusing to build: a new key would break updates on installed devices."
             exit 1
@@ -143,6 +143,33 @@ jobs:
         run: |
           export BUILD_TIMESTAMP=$(git log -1 --format=%ct)
           ./gradlew --build-cache :TMessagesProj:assembleDebug
+
+      # AGP signs debug builds with its own auto-generated keystore, which is
+      # random per runner — re-sign every produced APK explicitly with the stable
+      # cached keystore, then verify the final APK carries exactly the pinned key.
+      - name: Re-sign APKs with the stable keystore
+        run: |
+          set -e
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          STORE="$HOME/.android/debug.keystore"
+          EXPECTED="$EXPECTED_FINGERPRINT"
+          for apk in $(find TMessagesProj/build/outputs/apk -name "*.apk" -type f); do
+            echo "re-signing $apk"
+            "$BT/zipalign" -f -p 4 "$apk" "$apk.aligned"
+            "$BT/apksigner" sign --ks "$STORE" --ks-pass pass:android --ks-key-alias androiddebugkey --key-pass pass:android --out "$apk.resigned" "$apk.aligned"
+            rm -f "$apk.aligned"
+            mv "$apk.resigned" "$apk"
+          done
+          for apk in $(find TMessagesProj/build/outputs/apk -name "*.apk" -type f); do
+            CERT=$("$BT/apksigner" verify --print-certs "$apk" | grep 'SHA-256 digest' | head -1 | awk '{print $NF}' | tr -d ':' | tr 'a-f' 'A-F')
+            if [ "$CERT" != "$EXPECTED" ]; then
+              echo "::error::APK $apk is signed with an unexpected certificate ($CERT != $EXPECTED)."
+              exit 1
+            fi
+            echo "verified $apk — signed with the stable key (SHA-256 $CERT)"
+          done
+        env:
+          EXPECTED_FINGERPRINT: ${{ vars.TELEIOS_SIGNING_FINGERPRINT || '0D04CC6BC4CC8C9534674FD0BB34537534F24FBFC28D89FDCA1C19162B15A842' }}
 
       - name: Upload Tele iOS APK artifact
         uses: actions/upload-artifact@v4
