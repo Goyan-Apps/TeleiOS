@@ -1,10 +1,12 @@
 package org.telegram.ui.Components.StatusBar;
 
 import android.app.AlarmManager;
+import android.app.AppOpsManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.location.LocationManager;
 import android.media.AudioManager;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -22,22 +24,32 @@ import android.telephony.TelephonyManager;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.LocationController;
+import org.telegram.messenger.UserConfig;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Collects REAL device state for the iOS status bar: clock, cellular signal,
- * Wi-Fi connectivity/validation, ringer mode, next alarm, VPN transport and battery.
+ * cellular network technology (3G/4G/5G), active location usage, Wi-Fi
+ * connectivity/validation, ringer mode, next alarm, VPN transport and battery.
  *
  * Honesty rules enforced here:
  *  - cellular signal falls back to "unknown" (-1) when the platform does not let us
  *    read it (no READ_PHONE_STATE grant) — never rendered as a full signal;
+ *  - the network label is empty when the platform does not expose the technology —
+ *    it is never hardcoded;
  *  - Wi-Fi is only "connected" when ConnectivityManager reports an actual
  *    TRANSPORT_WIFI network, with a separate "validated" (has internet) flag;
  *  - VPN comes from TRANSPORT_VPN network availability, not from any setting;
- *  - alarm comes from AlarmManager.getNextAlarmClock(), hidden when null.
+ *  - alarm comes from AlarmManager.getNextAlarmClock(), hidden when null;
+ *  - the GPS arrow appears only while something is ACTIVELY using location
+ *    (AppOps active-location events, or the user's own live location in Telegram);
+ *    a merely-enabled location setting never lights it up.
  *
  * Receivers and callbacks are registered once on the application context and only
  * notify when the state actually changed (no per-frame work).
@@ -51,6 +63,8 @@ public final class StatusBarStateProvider {
         public int cellularBars = CELLULAR_UNKNOWN; // 0..4 filled bars, -1 unknown
         public boolean cellularAirplane;
         public boolean cellularNoService;
+        public String networkType = "";             // "5G"/"4G"/"3G"/"E"/"G", "" unknown
+        public boolean gpsActive;                   // location is actively in use
         public boolean wifiConnected;
         public boolean wifiValidated;
         public boolean silent;
@@ -67,6 +81,8 @@ public final class StatusBarStateProvider {
                 && cellularBars == o.cellularBars
                 && cellularAirplane == o.cellularAirplane
                 && cellularNoService == o.cellularNoService
+                && networkType.equals(o.networkType)
+                && gpsActive == o.gpsActive
                 && wifiConnected == o.wifiConnected
                 && wifiValidated == o.wifiValidated
                 && silent == o.silent
@@ -84,6 +100,8 @@ public final class StatusBarStateProvider {
             s.cellularBars = cellularBars;
             s.cellularAirplane = cellularAirplane;
             s.cellularNoService = cellularNoService;
+            s.networkType = networkType;
+            s.gpsActive = gpsActive;
             s.wifiConnected = wifiConnected;
             s.wifiValidated = wifiValidated;
             s.silent = silent;
@@ -123,14 +141,44 @@ public final class StatusBarStateProvider {
     private TelephonyManager telephonyManager;
     private PhoneStateListener signalListener;
     private PhoneStateListener serviceListener;
+    private PhoneStateListener dataListener;
     private boolean cellularSignalKnown;
     private int signalLevel = 0;
     private boolean serviceInService;
+    private boolean dataConnected;
+    private int lastNetworkType = 0; // raw TelephonyManager NETWORK_TYPE_*, 0 = unknown
 
     // network
     private ConnectivityManager connectivityManager;
     private ConnectivityManager.NetworkCallback wifiCallback;
     private ConnectivityManager.NetworkCallback vpnCallback;
+
+    // location (GPS arrow) — active usage only
+    private AppOpsManager appOpsManager;
+    private AppOpsManager.OnOpActiveChangedListener activeLocationListener;
+    private int activeLocationCount;
+    private boolean activeLocationWatching;
+
+    private static final Map<Integer, String> NETWORK_TYPE_LABELS = new HashMap<>();
+
+    static {
+        // honest mapping of the platform's network types onto the iOS-style labels
+        NETWORK_TYPE_LABELS.put(TelephonyManager.NETWORK_TYPE_GPRS, "G");
+        NETWORK_TYPE_LABELS.put(TelephonyManager.NETWORK_TYPE_EDGE, "E");
+        NETWORK_TYPE_LABELS.put(TelephonyManager.NETWORK_TYPE_UMTS, "3G");
+        NETWORK_TYPE_LABELS.put(TelephonyManager.NETWORK_TYPE_HSDPA, "3G");
+        NETWORK_TYPE_LABELS.put(TelephonyManager.NETWORK_TYPE_HSUPA, "3G");
+        NETWORK_TYPE_LABELS.put(TelephonyManager.NETWORK_TYPE_HSPA, "3G");
+        NETWORK_TYPE_LABELS.put(TelephonyManager.NETWORK_TYPE_EVDO_0, "3G");
+        NETWORK_TYPE_LABELS.put(TelephonyManager.NETWORK_TYPE_EVDO_A, "3G");
+        NETWORK_TYPE_LABELS.put(TelephonyManager.NETWORK_TYPE_EVDO_B, "3G");
+        NETWORK_TYPE_LABELS.put(TelephonyManager.NETWORK_TYPE_EHRPD, "3G");
+        NETWORK_TYPE_LABELS.put(TelephonyManager.NETWORK_TYPE_HSPAP, "3G");
+        NETWORK_TYPE_LABELS.put(TelephonyManager.NETWORK_TYPE_TD_SCDMA, "3G");
+        NETWORK_TYPE_LABELS.put(TelephonyManager.NETWORK_TYPE_LTE, "4G");
+        NETWORK_TYPE_LABELS.put(TelephonyManager.NETWORK_TYPE_LTE_CA, "4G");
+        NETWORK_TYPE_LABELS.put(TelephonyManager.NETWORK_TYPE_NR, "5G"); // compile-time constant, safe on all devices
+    }
 
     private final Runnable notifyRunnable = this::notifyChanged;
 
@@ -152,6 +200,8 @@ public final class StatusBarStateProvider {
         updateRinger();
         updateAlarm();
         updateAirplane();
+        refreshNetworkType(true);
+        refreshLocationActive();
         return current.copy();
     }
 
@@ -176,6 +226,8 @@ public final class StatusBarStateProvider {
             filter.addAction(AudioManager.RINGER_MODE_CHANGED_ACTION);
             if (Build.VERSION.SDK_INT >= 21) {
                 filter.addAction(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED);
+                filter.addAction(LocationManager.MODE_CHANGED_ACTION);
+                filter.addAction(LocationManager.PROVIDERS_CHANGED_ACTION);
             }
             appContext.registerReceiver(receiver, filter);
         } catch (Throwable t) {
@@ -183,11 +235,14 @@ public final class StatusBarStateProvider {
         }
         registerCellular();
         registerNetworkCallbacks();
+        registerActiveLocationWatcher();
         updateClock();
         updateBattery(appContext, null);
         updateRinger();
         updateAlarm();
         updateAirplane();
+        refreshNetworkType(true);
+        refreshLocationActive();
     }
 
     public synchronized void detach() {
@@ -209,6 +264,11 @@ public final class StatusBarStateProvider {
             }
         } catch (Throwable ignore) {}
         try {
+            if (telephonyManager != null && dataListener != null) {
+                telephonyManager.listen(dataListener, PhoneStateListener.LISTEN_NONE);
+            }
+        } catch (Throwable ignore) {}
+        try {
             if (connectivityManager != null && wifiCallback != null) {
                 connectivityManager.unregisterNetworkCallback(wifiCallback);
             }
@@ -218,10 +278,12 @@ public final class StatusBarStateProvider {
                 connectivityManager.unregisterNetworkCallback(vpnCallback);
             }
         } catch (Throwable ignore) {}
+        unregisterActiveLocationWatcher();
         wifiCallback = null;
         vpnCallback = null;
         signalListener = null;
         serviceListener = null;
+        dataListener = null;
         telephonyManager = null;
         connectivityManager = null;
     }
@@ -249,6 +311,11 @@ public final class StatusBarStateProvider {
                 notifyChanged();
             } else if (AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED.equals(action)) {
                 updateAlarm();
+                notifyChanged();
+            } else if (LocationManager.MODE_CHANGED_ACTION.equals(action)
+                || LocationManager.PROVIDERS_CHANGED_ACTION.equals(action)) {
+                // location services toggled — re-sync the active-usage state
+                refreshLocationActive();
                 notifyChanged();
             }
         }
@@ -281,11 +348,32 @@ public final class StatusBarStateProvider {
             // LISTEN_SIGNAL_STRENGTHS does not require a runtime permission;
             // wrap anyway so a vendor quirk can never crash the app.
             telephonyManager.listen(signalListener, PhoneStateListener.LISTEN_SIGNAL_STRENGTHS);
+            // seed the level synchronously: some ROMs deliver the first callback late,
+            // and an all-dim icon would misreport a working connection
+            try {
+                if (Build.VERSION.SDK_INT >= 26) {
+                    SignalStrength ss = telephonyManager.getSignalStrength();
+                    if (ss != null) {
+                        int level = ss.getLevel();
+                        cellularSignalKnown = level >= 0 && level <= 4;
+                        signalLevel = cellularSignalKnown ? level : 0;
+                    }
+                }
+            } catch (Throwable ignore) {}
             serviceListener = new PhoneStateListener() {
                 @Override
                 public void onServiceStateChanged(ServiceState serviceState) {
                     serviceInService = serviceState != null && serviceState.getState() == ServiceState.STATE_IN_SERVICE;
+                    if (serviceState != null && Build.VERSION.SDK_INT >= 24) {
+                        try {
+                            int type = serviceState.getDataNetworkType();
+                            if (type != TelephonyManager.NETWORK_TYPE_UNKNOWN) {
+                                lastNetworkType = type;
+                            }
+                        } catch (Throwable ignore) {}
+                    }
                     updateCellular();
+                    updateNetworkLabel();
                     mainHandler.removeCallbacks(notifyRunnable);
                     mainHandler.post(notifyRunnable);
                 }
@@ -296,9 +384,135 @@ public final class StatusBarStateProvider {
                 // READ_PHONE_STATE not granted — service state stays unknown, honest fallback below
                 serviceListener = null;
             }
+            dataListener = new PhoneStateListener() {
+                @Override
+                public void onDataConnectionStateChanged(int state, int networkType) {
+                    // a live data connection is itself proof the radio is in service
+                    dataConnected = state == TelephonyManager.DATA_CONNECTED;
+                    if (networkType != TelephonyManager.NETWORK_TYPE_UNKNOWN) {
+                        lastNetworkType = networkType;
+                    }
+                    updateNetworkLabel();
+                    mainHandler.removeCallbacks(notifyRunnable);
+                    mainHandler.post(notifyRunnable);
+                }
+            };
+            try {
+                telephonyManager.listen(dataListener, PhoneStateListener.LISTEN_DATA_CONNECTION_STATE);
+            } catch (Throwable t) {
+                // not permitted — the label only appears if another source reports it
+                dataListener = null;
+            }
         } catch (Throwable t) {
             cellularSignalKnown = false;
         }
+    }
+
+    /**
+     * Reads the current cellular technology from every source the platform allows
+     * and maps it onto the iOS-style label. When nothing is readable the label is
+     * cleared — it is never hardcoded.
+     */
+    private void refreshNetworkType(boolean queryDirect) {
+        try {
+            if (queryDirect && telephonyManager != null) {
+                int type = TelephonyManager.NETWORK_TYPE_UNKNOWN;
+                try {
+                    type = telephonyManager.getDataNetworkType(); // needs READ_PHONE_STATE
+                } catch (Throwable t) {
+                    type = TelephonyManager.NETWORK_TYPE_UNKNOWN;
+                }
+                if (type != TelephonyManager.NETWORK_TYPE_UNKNOWN) {
+                    lastNetworkType = type;
+                }
+            }
+        } catch (Throwable ignore) {}
+        updateNetworkLabel();
+    }
+
+    private void updateNetworkLabel() {
+        try {
+            if (current.cellularAirplane || (!serviceInService && !dataConnected)) {
+                current.networkType = "";
+                return;
+            }
+            String label = lastNetworkType != 0 ? NETWORK_TYPE_LABELS.get(lastNetworkType) : null;
+            current.networkType = label == null ? "" : label;
+        } catch (Throwable t) {
+            current.networkType = "";
+        }
+    }
+
+    // ---------------- location (GPS arrow) ----------------
+
+    /**
+     * Watches ACTIVE location usage through AppOps. This is exactly what the iOS
+     * location arrow represents: something is using location RIGHT NOW. A merely
+     * enabled location setting never lights the icon up. If the platform refuses
+     * the watcher the icon simply stays hidden (honest unknown).
+     */
+    private void registerActiveLocationWatcher() {
+        try {
+            appOpsManager = (AppOpsManager) appContext.getSystemService(Context.APP_OPS_SERVICE);
+            if (appOpsManager == null) {
+                return;
+            }
+            activeLocationListener = new AppOpsManager.OnOpActiveChangedListener() {
+                @Override
+                public void onActiveStateChanged(int op, String packageName, int uid, boolean active) {
+                    // called on the main thread
+                    if (active) {
+                        activeLocationCount++;
+                    } else if (activeLocationCount > 0) {
+                        activeLocationCount--;
+                    }
+                    current.gpsActive = activeLocationCount > 0 || isTelegramSharingLocation();
+                    notifyChanged();
+                }
+            };
+            int[] ops = new int[] {
+                AppOpsManager.OP_COARSE_LOCATION,
+                AppOpsManager.OP_FINE_LOCATION
+            };
+            appOpsManager.startWatchingActive(ops, activeLocationListener); // deprecated all-package watcher
+            activeLocationWatching = true;
+        } catch (Throwable t) {
+            activeLocationWatching = false;
+        }
+    }
+
+    private void unregisterActiveLocationWatcher() {
+        try {
+            if (appOpsManager != null && activeLocationListener != null && activeLocationWatching) {
+                appOpsManager.stopWatchingActive(activeLocationListener);
+            }
+        } catch (Throwable ignore) {}
+        activeLocationWatching = false;
+        activeLocationListener = null;
+        appOpsManager = null;
+        activeLocationCount = 0;
+    }
+
+    private boolean isTelegramSharingLocation() {
+        try {
+            return !LocationController.getInstance(UserConfig.selectedAccount).sharingLocationsUI.isEmpty();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Re-evaluates the GPS state from every signal available (watcher count + own sharing). */
+    private void refreshLocationActive() {
+        try {
+            if (Build.VERSION.SDK_INT >= 28) {
+                LocationManager lm = (LocationManager) appContext.getSystemService(Context.LOCATION_SERVICE);
+                if (lm != null && !lm.isLocationEnabled()) {
+                    // location services are off — nothing can actively use them
+                    activeLocationCount = 0;
+                }
+            }
+        } catch (Throwable ignore) {}
+        current.gpsActive = activeLocationCount > 0 || isTelegramSharingLocation();
     }
 
     private void registerNetworkCallbacks() {
@@ -497,6 +711,7 @@ public final class StatusBarStateProvider {
             current.cellularAirplane = false;
         }
         updateCellular();
+        updateNetworkLabel();
     }
 
     private void updateCellular() {

@@ -4,91 +4,119 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.Typeface;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 /**
  * iOS-styled status bar icons drawn as vector shapes on canvas — crisp at any size,
- * fully tintable. Shapes follow the iPhone status bar proportions:
- *  - cellular: 4 ascending rounded bars;
- *  - wifi: 3 concentric arc segments + dot;
+ * fully tintable. Every draw method renders STRICTLY inside [x, x + returnedWidth],
+ * so callers can reserve exactly that slot and icons can never overlap.
+ * Shapes follow the iPhone status bar proportions:
+ *  - cellular: 4 ascending rounded bars, bottom-aligned on a common baseline
+ *    (exactly like the iPhone indicator);
+ *  - wifi: 3 concentric arc segments + dot, clipped to the slot;
  *  - silent: bell with a diagonal slash;
- *  - vibration: phone outline with side waves;
+ *  - vibration: phone outline with side waves, inside the slot;
  *  - alarm: clock face with bells;
  *  - vpn: "VPN" letter badge (exactly how iOS renders it);
- *  - battery: rounded outline, rounded fill, side nub, optional percent inside,
- *    green + lightning when charging, red when low.
+ *  - network: "5G" / "4G" / "3G" / "E" / "G" label (how iOS renders the technology);
+ *  - gps: the iOS location arrow (solid, pointing north-east);
+ *  - battery: rounded outline, rounded fill, side nub; green + lightning when
+ *    charging, red when low. The optional percentage is drawn next to the glyph
+ *    by the caller (iOS 15 style) — see StatusBarOverlayView.
  */
 public final class StatusBarIconRenderer {
 
     private static final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private static final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     private static final Path path = new Path();
     private static final RectF rect = new RectF();
     private static final RectF arcRect = new RectF();
 
+    private static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+
     private StatusBarIconRenderer() {}
 
-    private static Paint stroke(int color, float widthDp) {
+    private static Paint stroke(int color, float widthPx) {
         strokePaint.reset();
         strokePaint.setStyle(Paint.Style.STROKE);
         strokePaint.setStrokeCap(Paint.Cap.ROUND);
         strokePaint.setStrokeJoin(Paint.Join.ROUND);
         strokePaint.setColor(color);
-        strokePaint.setStrokeWidth(dp(widthDp));
+        strokePaint.setStrokeWidth(Math.max(1f, widthPx));
         return strokePaint;
     }
 
     private static Paint fill(int color) {
         fillPaint.reset();
         fillPaint.setStyle(Paint.Style.FILL);
+        fillPaint.setAntiAlias(true);
         fillPaint.setColor(color);
         return fillPaint;
     }
 
-    /** Cellular: 4 ascending bars, filled count 0..4; -1 (unknown) renders all bars empty. */
+    /** Slot width of the cellular icon at the given drawn size. */
+    public static float cellularWidth(float size) {
+        return 4 * (size / 4.6f) + 3 * (size / 4.6f) * 0.55f;
+    }
+
+    /**
+     * Cellular: 4 ascending bars sitting on one common BASELINE (iOS geometry —
+     * shortest bar left, tallest right, never mirrored regardless of locale).
+     * filled count 0..4; -1 (unknown) renders all bars empty.
+     */
     public static float drawCellular(Canvas canvas, float x, float centerY, float size, int color, int filled, float dimAlpha) {
         float barWidth = size / 4.6f;
         float gap = barWidth * 0.55f;
         float maxH = size;
+        float baseline = centerY + maxH / 2f; // common bottom edge, like the iPhone icon
         Paint active = fill(color);
         Paint dim = fill(color);
         dim.setAlpha((int) (255 * dimAlpha));
         for (int i = 0; i < 4; i++) {
-            float hFraction = 0.36f + 0.2133f * i; // iOS-like ascending heights
+            float hFraction = 0.40f + 0.20f * i; // 40% / 60% / 80% / 100% — iOS ascending heights
             float h = maxH * hFraction;
             float left = x + i * (barWidth + gap);
-            float top = centerY - h / 2f;
-            rect.set(left, top, left + barWidth, top + h);
-            canvas.drawRoundRect(rect, dp(1.2f), dp(1.2f), (filled == -1 || i < filled) ? active : dim);
+            float top = baseline - h;
+            rect.set(left, top, left + barWidth, baseline);
+            canvas.drawRoundRect(rect, Math.min(dp(1.4f), barWidth / 2f), Math.min(dp(1.4f), barWidth / 2f), (filled == -1 || i < filled) ? active : dim);
         }
-        return 4 * barWidth + 3 * gap;
+        return cellularWidth(size);
+    }
+
+    /** Slot width of the Wi-Fi icon at the given drawn size. */
+    public static float wifiWidth(float size) {
+        return size;
     }
 
     /** Wi-Fi: 3 arcs + dot; level 0..3 (0 = only dot). dimmed when connected without internet. */
     public static float drawWifi(Canvas canvas, float x, float centerY, float size, int color, int level, boolean dimmed) {
-        float r = size / 2f;
-        float cx = x + r;
-        Paint paint = stroke(color, size * 0.185f);
-        if (dimmed) {
-            paint.setAlpha((int) (255 * 0.55f));
-        }
-        // arcs are drawn with increasing radius; each filled if level >= index+1
+        float r = size * 0.40f; // kept small enough that arcs + stroke stay inside the slot
+        float cx = x + size / 2f;
+        Paint paint = stroke(color, size * 0.155f);
+        float baseAlpha = dimmed ? (int) (255 * 0.55f) : 255;
         for (int i = 2; i >= 1; i--) {
-            float radius = r * (0.55f + 0.35f * i / 2f);
+            float radius = r * (0.52f + 0.40f * i / 2f); // i=2 -> 0.92r, still inside the slot
             arcRect.set(cx - radius, centerY - radius, cx + radius, centerY + radius);
-            paint.setAlpha((level >= i ? (dimmed ? (int) (255 * 0.55f) : 255) : (int) (255 * 0.35f)));
-            canvas.drawArc(arcRect, 228f, 84f, false, paint);
+            paint.setAlpha(level >= i ? baseAlpha : (int) (255 * 0.30f));
+            canvas.drawArc(arcRect, 222f, 96f, false, paint);
         }
-        float dotR = dp(1.35f) * (size / dp(14));
-        canvas.drawCircle(cx, centerY + r * 0.42f, dotR, fill(color));
+        float dotR = Math.max(1f, size * 0.085f);
+        paint.setAlpha(baseAlpha);
+        canvas.drawCircle(cx, centerY + size * 0.17f, dotR, paint);
+        return wifiWidth(size);
+    }
+
+    /** Slot width of the silent icon. */
+    public static float silentWidth(float size) {
         return size;
     }
 
     /** Silent: bell with slash. */
     public static float drawSilent(Canvas canvas, float x, float centerY, float size, int color) {
         float cx = x + size / 2f;
-        float top = centerY - size / 2f;
+        float top = centerY - size * 0.44f;
         Paint paint = stroke(color, size * 0.13f);
         float bellW = size * 0.62f;
         float bellH = size * 0.62f;
@@ -107,62 +135,161 @@ public final class StatusBarIconRenderer {
         canvas.drawPath(path, paint);
         // slash
         canvas.drawLine(x + size * 0.10f, top + size * 0.95f, x + size * 0.92f, top + size * 0.05f, stroke(color, size * 0.12f));
+        return silentWidth(size);
+    }
+
+    /** Slot width of the vibration icon. */
+    public static float vibrationWidth(float size) {
         return size;
     }
 
-    /** Vibration: phone with waves on both sides. */
+    /** Vibration: phone with waves on both sides — everything inside the slot. */
     public static float drawVibration(Canvas canvas, float x, float centerY, float size, int color) {
-        float phoneW = size * 0.46f;
-        float phoneH = size * 0.86f;
+        float phoneW = size * 0.42f;
+        float phoneH = size * 0.78f;
         float left = x + (size - phoneW) / 2f;
         float top = centerY - phoneH / 2f;
         rect.set(left, top, left + phoneW, top + phoneH);
-        canvas.drawRoundRect(rect, dp(2f), dp(2f), stroke(color, size * 0.115f));
-        Paint paint = stroke(color, size * 0.10f);
-        float waveOffset = phoneW / 2f + size * 0.14f;
-        canvas.drawLine(left - waveOffset, centerY - phoneH * 0.22f, left - waveOffset, centerY + phoneH * 0.22f, paint);
-        canvas.drawLine(left + phoneW + waveOffset, centerY - phoneH * 0.22f, left + phoneW + waveOffset, centerY + phoneH * 0.22f, paint);
+        canvas.drawRoundRect(rect, dp(2.2f), dp(2.2f), stroke(color, size * 0.10f));
+        Paint paint = stroke(color, size * 0.09f);
+        float waveOffset = size * 0.18f;
+        float waveL = left - waveOffset;
+        float waveR = left + phoneW + waveOffset;
+        canvas.drawLine(waveL, centerY - phoneH * 0.20f, waveL, centerY + phoneH * 0.20f, paint);
+        canvas.drawLine(waveR, centerY - phoneH * 0.20f, waveR, centerY + phoneH * 0.20f, paint);
+        return vibrationWidth(size);
+    }
+
+    /** Slot width of the alarm icon. */
+    public static float alarmWidth(float size) {
         return size;
     }
 
     /** Alarm: clock face with top bells and hands. */
     public static float drawAlarm(Canvas canvas, float x, float centerY, float size, int color) {
-        float r = size * 0.40f;
+        float r = size * 0.38f;
         float cx = x + size / 2f;
-        float cy = centerY + size * 0.04f;
+        float cy = centerY + size * 0.03f;
         canvas.drawCircle(cx, cy, r, stroke(color, size * 0.115f));
         Paint paint = stroke(color, size * 0.10f);
         // hands: minute up, hour right-down
         canvas.drawLine(cx, cy, cx, cy - r * 0.62f, paint);
         canvas.drawLine(cx, cy, cx + r * 0.52f, cy + r * 0.28f, paint);
         // bells
-        float bellR = r * 0.30f;
         canvas.drawLine(cx - r * 0.85f, cy - r * 0.72f, cx - r * 0.45f, cy - r * 1.02f, paint);
         canvas.drawLine(cx + r * 0.45f, cy - r * 1.02f, cx + r * 0.85f, cy - r * 0.72f, paint);
-        return size;
+        return alarmWidth(size);
     }
 
-    /** VPN: iOS renders the letters "VPN" — width depends on text size. */
-    public static float drawVpnText(Canvas canvas, float x, float centerY, float textSizeDp, int color, android.graphics.Typeface typeface) {
+    /** VPN label size used for both measuring and drawing, so slots always match. */
+    public static float vpnTextSize(float size) {
+        return size * 0.62f;
+    }
+
+    /** Slot width of the VPN letter badge. */
+    public static float vpnWidth(float size) {
+        Paint text = fillPaint;
+        text.reset();
+        text.setAntiAlias(true);
+        text.setTextSize(dp(vpnTextSize(size)));
+        text.setTypeface(MEDIUM);
+        return (float) Math.ceil(text.measureText("VPN"));
+    }
+
+    /** VPN: iOS renders the letters "VPN" — width returned matches vpnWidth(). */
+    public static float drawVpnText(Canvas canvas, float x, float centerY, float size, int color) {
         Paint text = fillPaint;
         text.reset();
         text.setAntiAlias(true);
         text.setStyle(Paint.Style.FILL);
         text.setColor(color);
-        text.setTextSize(dp(textSizeDp));
-        text.setTypeface(typeface);
+        float textSize = dp(vpnTextSize(size));
+        text.setTextSize(textSize);
+        text.setTypeface(MEDIUM);
         float width = text.measureText("VPN");
-        canvas.drawText("VPN", x, centerY + dp(textSizeDp) * 0.36f, text);
-        return width;
+        float baseline = centerY + (text.descent() - text.ascent()) / 2f - text.descent();
+        canvas.drawText("VPN", x, baseline, text);
+        return (float) Math.ceil(width);
+    }
+
+    /** Network technology label size shared by measuring and drawing. */
+    public static float networkTextSize(float size) {
+        return size * 0.62f;
+    }
+
+    /** Slot width of the network label ("5G", "4G", "3G", "E", "G"). */
+    public static float networkWidth(float size, String label) {
+        if (label == null || label.isEmpty()) {
+            return 0;
+        }
+        Paint text = fillPaint;
+        text.reset();
+        text.setAntiAlias(true);
+        text.setTextSize(dp(networkTextSize(size)));
+        text.setTypeface(MEDIUM);
+        return (float) Math.ceil(text.measureText(label));
+    }
+
+    /** Network technology label, drawn exactly like the iOS indicator. */
+    public static float drawNetworkText(Canvas canvas, float x, float centerY, float size, int color, String label) {
+        if (label == null || label.isEmpty()) {
+            return 0;
+        }
+        Paint text = fillPaint;
+        text.reset();
+        text.setAntiAlias(true);
+        text.setStyle(Paint.Style.FILL);
+        text.setColor(color);
+        float textSize = dp(networkTextSize(size));
+        text.setTextSize(textSize);
+        text.setTypeface(MEDIUM);
+        float width = text.measureText(label);
+        float baseline = centerY + (text.descent() - text.ascent()) / 2f - text.descent();
+        canvas.drawText(label, x, baseline, text);
+        return (float) Math.ceil(width);
+    }
+
+    /** Slot width of the GPS arrow. */
+    public static float gpsWidth(float size) {
+        return size * 0.78f;
     }
 
     /**
-     * Battery: iOS rounded outline + fill + nub; percent drawn inside like iOS 16.
-     * Returns total width including the nub.
+     * GPS: the iOS location arrow — a solid, slender arrowhead pointing north-east
+     * with a slightly concave base. Drawn from vector geometry, no bitmap involved.
+     */
+    public static float drawGpsArrow(Canvas canvas, float x, float centerY, float size, int color) {
+        float w = gpsWidth(size);
+        // geometry designed on a unit box: tip on the NE diagonal (x+y=1), symmetric base
+        float tipX = 0.97f, tipY = 0.03f;
+        float rlX = 0.28f, rlY = 0.52f;   // rear-left corner
+        float rrX = 0.48f, rrY = 0.72f;   // rear-right corner (mirror of rl across the diagonal)
+        float notchX = 0.45f, notchY = 0.55f; // concave base control (pulled toward the tip)
+        float s = w / (tipX - rlX); // scale so the arrow spans exactly the reserved slot
+        float ox = x - rlX * s;                         // drawn bbox starts exactly at x
+        float oy = centerY - ((tipY + rrY) / 2f) * s;   // vertical centering of the drawn bbox
+
+        path.reset();
+        path.moveTo(ox + tipX * s, oy + tipY * s);
+        path.lineTo(ox + rlX * s, oy + rlY * s);
+        path.quadTo(ox + notchX * s, oy + notchY * s, ox + rrX * s, oy + rrY * s);
+        path.close();
+        canvas.drawPath(path, fill(color));
+        return w;
+    }
+
+    /** Battery slot width at the given drawn size (body + nub). */
+    public static float batteryWidth(float size) {
+        return size * 1.22f + dp(1) + size * 0.09f;
+    }
+
+    /**
+     * Battery: iOS rounded outline + fill + nub. Green + lightning when charging,
+     * red when low. The percentage (iOS 15 style, drawn next to the glyph) is
+     * handled by the caller.
      */
     public static float drawBattery(Canvas canvas, float x, float centerY, float size, int color,
-                                    int levelPercent, boolean charging, boolean showPercent, String percentText,
-                                    android.graphics.Paint percentPaint, float dimAlpha) {
+                                    int levelPercent, boolean charging, float dimAlpha) {
         float bodyH = size * 0.58f;
         float bodyW = size * 1.22f;
         float nubW = size * 0.09f;
@@ -170,19 +297,19 @@ public final class StatusBarIconRenderer {
         float top = centerY - bodyH / 2f;
         float left = x;
         // outline (dimmed like iOS)
-        Paint outline = stroke(color, size * 0.10f);
+        Paint outline = stroke(color, Math.max(1f, size * 0.10f));
         outline.setAlpha((int) (255 * dimAlpha));
         rect.set(left, top, left + bodyW, top + bodyH);
         canvas.drawRoundRect(rect, radius, radius, outline);
         // fill
-        int fillColor = charging ? 0xFF34C759 : (levelPercent <= 20 ? 0xFFFF3B30 : color);
+        int fillColor = charging ? 0xFF34C759 : (levelPercent <= 20 && levelPercent >= 0 ? 0xFFFF3B30 : color);
         float fillFraction = Math.max(0f, Math.min(1f, levelPercent / 100f));
         if (fillFraction > 0.04f) {
-            float inset = size * 0.095f;
+            float inset = Math.max(dp(1.6f), size * 0.095f);
             float fillW = (bodyW - inset * 2) * fillFraction;
-            Paint fill = fill(fillColor);
+            Paint fillPaint2 = fill(fillColor);
             rect.set(left + inset, top + inset, left + inset + fillW, top + bodyH - inset);
-            canvas.drawRoundRect(rect, radius * 0.72f, radius * 0.72f, fill);
+            canvas.drawRoundRect(rect, radius * 0.72f, radius * 0.72f, fillPaint2);
         }
         // nub
         Paint nub = fill(color);
@@ -204,13 +331,6 @@ public final class StatusBarIconRenderer {
             path.close();
             canvas.drawPath(path, fill(0xFFFFFFFF));
         }
-        // percent inside (iOS 16 style)
-        if (showPercent && percentText != null && percentPaint != null) {
-            float tw = percentPaint.measureText(percentText);
-            if (tw < bodyW - size * 0.16f) {
-                canvas.drawText(percentText, left + (bodyW - tw) / 2f, centerY + percentPaint.getFontMetrics().bottom * 0.72f, percentPaint);
-            }
-        }
-        return bodyW + dp(1) + nubW;
+        return batteryWidth(size);
     }
 }

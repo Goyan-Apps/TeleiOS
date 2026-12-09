@@ -16,6 +16,21 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 /**
  * Draws the iOS-style status bar (clock on the left, status icons on the right by
  * default) inside the space reserved by WindowInsets — it never overlaps real content.
+ *
+ * DYNAMIC LAYOUT ENGINE (no fixed positions, no collisions):
+ *  1. every visible icon gets an exact reserved slot — the width the renderer will
+ *     actually paint, measured with the same paint parameters used for drawing;
+ *  2. slots are laid out left-to-right with the configured spacing inside the free
+ *     span (the area not occupied by the clock or the screen edge);
+ *  3. when the cluster does not fit, spacing shrinks first (down to a 2dp floor),
+ *     then ALL icons shrink together by one uniform factor, so relative sizes,
+ *     per-icon scale and the iOS look are preserved while nothing ever overlaps,
+ *     clips or covers another icon;
+ *  4. works for every screen width, density and Android font/display scaling
+ *     because everything is computed from measured pixels, not hardcoded values.
+ *
+ * The battery percentage (iOS 15 style) is drawn immediately to the left of the
+ * battery glyph and is part of the battery slot, so it can never separate or collide.
  * Colors follow the current theme with optional user overrides; positions, sizes,
  * spacing, per-icon visibility/order/scale/color all come from StatusBarConfig.
  * Preview mode (settings screen) draws the same view with forced-visible sample icons.
@@ -32,6 +47,9 @@ public class StatusBarOverlayView extends View implements StatusBarConfig.Listen
         setClickable(false);
         setFocusable(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        // the icon row is always laid out like the (LTR) iPhone cluster — RTL locales
+        // must not mirror the bar or swap the icon order
+        setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
     }
 
     @Override
@@ -108,6 +126,10 @@ public class StatusBarOverlayView extends View implements StatusBarConfig.Listen
             state.silent = true;
             state.alarm = true;
             state.vpn = true;
+            if (state.networkType.isEmpty()) {
+                state.networkType = "4G"; // sample label so the setting is visible in preview
+            }
+            state.gpsActive = true;
         } else {
             state = StatusBarStateProvider.get().getState();
         }
@@ -123,6 +145,7 @@ public class StatusBarOverlayView extends View implements StatusBarConfig.Listen
         float clockSize = dp(c.getInt(StatusBarConfig.K_CLOCK_SIZE));
         float iconSize = dp(c.getInt(StatusBarConfig.K_ICON_SIZE));
         float spacing = dp(c.getInt(StatusBarConfig.K_ICON_SPACING));
+        float minSpacing = dp(2);
 
         int clockColor = c.clockColor();
         int iconColor = c.baseColor();
@@ -131,11 +154,19 @@ public class StatusBarOverlayView extends View implements StatusBarConfig.Listen
         textPaint.setTextSize(clockSize);
         textPaint.setTextAlign(Paint.Align.LEFT);
         textPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        textPaint.setFakeBoldText(true);
+
+        // battery percentage text (iOS 15 style: number left of the battery glyph)
+        boolean showBatteryPercent = c.getBool(StatusBarConfig.K_SHOW_BATTERY_PERCENT)
+            && c.getBool(StatusBarConfig.K_SHOW_BATTERY);
+        String percentText = null;
+        if (showBatteryPercent && state.batteryLevel >= 0) {
+            percentText = String.valueOf(state.batteryLevel);
+        }
 
         float centerY = height / 2f + offsetV;
-        float minCenter = iconSize * 0.62f;
-        float maxCenter = height - iconSize * 0.62f;
+        float maxIconExtent = iconSize * 1.25f;
+        float minCenter = Math.min(clockSize, maxIconExtent) * 0.55f;
+        float maxCenter = height - minCenter;
         centerY = Math.max(minCenter, Math.min(maxCenter, centerY));
 
         boolean clockLeft = StatusBarConfig.isClockOnLeft();
@@ -143,22 +174,25 @@ public class StatusBarOverlayView extends View implements StatusBarConfig.Listen
 
         // ----- clock -----
         String timeText = state.timeText == null ? "" : state.timeText;
-        if (c.getBool(StatusBarConfig.K_SHOW_CLOCK) && !timeText.isEmpty()) {
-            float tw = textPaint.measureText(timeText);
+        boolean clockVisible = c.getBool(StatusBarConfig.K_SHOW_CLOCK) && !timeText.isEmpty();
+        float clockWidth = clockVisible ? textPaint.measureText(timeText) : 0;
+        if (clockVisible) {
+            float clockX;
             if (clockLeft) {
-                canvas.drawText(timeText, padding, centerY + clockSize * 0.35f, textPaint);
+                clockX = padding;
             } else {
-                canvas.drawText(timeText, width - padding - tw, centerY + clockSize * 0.35f, textPaint);
+                clockX = width - padding - clockWidth;
             }
+            canvas.drawText(timeText, Math.round(clockX), centerY + (textPaint.descent() - textPaint.ascent()) / 2f - textPaint.descent(), textPaint);
         }
 
-        // ----- icons, sorted by user order, drawn outward from the edge -----
+        // ----- icons: collect + sort by user order -----
         int[] enabled = collectEnabledIcons(c, state);
-        if (enabled.length == 0) {
+        int n = enabled.length;
+        if (n == 0) {
             return;
         }
-        // sort ascending by configured order
-        for (int i = 1; i < enabled.length; i++) {
+        for (int i = 1; i < n; i++) {
             int key = enabled[i];
             int keyOrder = c.orderOf(key);
             int j = i - 1;
@@ -169,41 +203,106 @@ public class StatusBarOverlayView extends View implements StatusBarConfig.Listen
             enabled[j + 1] = key;
         }
 
-        float[] widths = new float[enabled.length];
-        float total = 0;
-        for (int i = 0; i < enabled.length; i++) {
-            widths[i] = measureWidth(enabled[i], iconSize, c);
-            total += widths[i];
-        }
-        total += spacing * (enabled.length - 1);
-
-        float x;
+        // ----- free horizontal span for the icon cluster -----
+        float clusterGap = clockVisible ? dp(16) : 0;
+        float spanLeft, spanRight;
         if (iconsRight) {
-            float startX = width - padding - total;
-            if (clockLeft) {
-                // avoid drawing over the clock on narrow screens
-                float clockEnd = c.getBool(StatusBarConfig.K_SHOW_CLOCK) && !timeText.isEmpty()
-                    ? padding + textPaint.measureText(timeText) + dp(12) : padding;
-                startX = Math.max(startX, clockEnd);
-            }
-            x = startX;
+            // right-aligned cluster, left-bounded by the clock when they could collide
+            spanLeft = clockVisible && clockLeft ? padding + clockWidth + clusterGap : padding;
+            spanRight = clockVisible && !clockLeft ? width - padding - clockWidth - clusterGap : width - padding;
         } else {
-            x = padding;
+            // left-aligned cluster, right-bounded by the clock when they could collide
+            spanLeft = clockVisible && clockLeft ? padding + clockWidth + clusterGap : padding;
+            spanRight = clockVisible && !clockLeft ? width - padding - clockWidth - clusterGap : width - padding;
+        }
+        float span = spanRight - spanLeft;
+        if (span <= 0) {
+            return;
         }
 
-        percentPaint.setTextAlign(Paint.Align.CENTER);
-        for (int i = 0; i < enabled.length; i++) {
-            drawIcon(canvas, enabled[i], x, centerY, iconSize, c, state, clockColor, iconColor);
-            if (iconsRight) {
-                x += widths[i] + spacing;
-            } else {
-                x += widths[i] + spacing;
+        // ----- measure exact slots, then FIT (spacing first, then uniform shrink) -----
+        float factor = 1f;
+        float[] slots = new float[n];
+        float sumSlots = measureSlots(c, state, enabled, slots, iconSize, percentText, 1f);
+        float spacingPx = spacing;
+        float needed = sumSlots + spacingPx * (n - 1);
+        if (needed > span && n > 1) {
+            // step 1: tighten spacing down to the floor
+            spacingPx = Math.max(minSpacing, (span - sumSlots) / (n - 1));
+            needed = sumSlots + spacingPx * (n - 1);
+        }
+        if (needed > span) {
+            // step 2: one uniform factor shrinks every icon; ratios and order survive
+            float floor = 0.55f;
+            factor = Math.max(floor, (span - minSpacing * (n - 1)) / sumSlots);
+            sumSlots = measureSlots(c, state, enabled, slots, iconSize, percentText, factor);
+            spacingPx = minSpacing;
+            needed = sumSlots + spacingPx * (n - 1);
+            if (needed > span) {
+                // extreme case: zero spacing rather than ever overlapping
+                spacingPx = Math.max(0, (span - sumSlots) / Math.max(1, n - 1));
             }
+        }
+
+        // ----- position and draw, pixel-snapped for crisp edges -----
+        float x = iconsRight ? spanRight - needed : spanLeft;
+        x = Math.round(x);
+        for (int i = 0; i < n; i++) {
+            drawIcon(canvas, enabled[i], x, centerY, iconSize * factor, c, state, iconColor, percentText, factor);
+            x = Math.round(x + slots[i] + spacingPx);
+        }
+    }
+
+    /**
+     * Computes every icon's reserved slot with the SAME parameters used for drawing
+     * (including the percentage prefix on the battery). Returns the slot sum.
+     */
+    private float measureSlots(StatusBarConfig c, StatusBarStateProvider.State state, int[] enabled,
+                               float[] slots, float iconSize, String percentText, float factor) {
+        float sum = 0;
+        for (int i = 0; i < enabled.length; i++) {
+            float size = iconSize * c.scaleOf(enabled[i]) * factor;
+            float slot = slotWidth(enabled[i], size, c, state, percentText, factor);
+            slots[i] = slot;
+            sum += slot;
+        }
+        return sum;
+    }
+
+    private float slotWidth(int icon, float size, StatusBarConfig c, StatusBarStateProvider.State state,
+                            String percentText, float factor) {
+        switch (icon) {
+            case StatusBarConfig.ICON_CELLULAR:
+                return StatusBarIconRenderer.cellularWidth(size);
+            case StatusBarConfig.ICON_WIFI:
+                return StatusBarIconRenderer.wifiWidth(size);
+            case StatusBarConfig.ICON_SILENT:
+                return StatusBarIconRenderer.silentWidth(size);
+            case StatusBarConfig.ICON_VIBRATION:
+                return StatusBarIconRenderer.vibrationWidth(size);
+            case StatusBarConfig.ICON_ALARM:
+                return StatusBarIconRenderer.alarmWidth(size);
+            case StatusBarConfig.ICON_VPN:
+                return StatusBarIconRenderer.vpnWidth(size);
+            case StatusBarConfig.ICON_GPS:
+                return StatusBarIconRenderer.gpsWidth(size);
+            case StatusBarConfig.ICON_NETWORK:
+                return StatusBarIconRenderer.networkWidth(size, state.networkType);
+            case StatusBarConfig.ICON_BATTERY: {
+                float w = StatusBarIconRenderer.batteryWidth(size);
+                if (percentText != null) {
+                    percentPaint.setTextSize(size * 0.62f);
+                    w += percentPaint.measureText(percentText) + dp(2.5f);
+                }
+                return w;
+            }
+            default:
+                return size;
         }
     }
 
     private int[] collectEnabledIcons(StatusBarConfig c, StatusBarStateProvider.State state) {
-        int[] all = new int[7];
+        int[] all = new int[StatusBarConfig.ICON_COUNT];
         int n = 0;
         if (c.getBool(StatusBarConfig.K_SHOW_CELLULAR) && !state.cellularAirplane) {
             all[n++] = StatusBarConfig.ICON_CELLULAR;
@@ -226,83 +325,63 @@ public class StatusBarOverlayView extends View implements StatusBarConfig.Listen
         if (c.getBool(StatusBarConfig.K_SHOW_BATTERY) && (state.batteryLevel >= 0 || preview)) {
             all[n++] = StatusBarConfig.ICON_BATTERY;
         }
+        if (c.getBool(StatusBarConfig.K_SHOW_NETWORK) && (!state.networkType.isEmpty() || preview)) {
+            all[n++] = StatusBarConfig.ICON_NETWORK;
+        }
+        if (c.getBool(StatusBarConfig.K_SHOW_GPS) && (state.gpsActive || preview)) {
+            all[n++] = StatusBarConfig.ICON_GPS;
+        }
         int[] result = new int[n];
         System.arraycopy(all, 0, result, 0, n);
         return result;
     }
 
-    private float measureWidth(int icon, float iconSize, StatusBarConfig c) {
-        float size = iconSize * c.scaleOf(icon);
-        switch (icon) {
-            case StatusBarConfig.ICON_CELLULAR:
-                float barW = size / 4.6f;
-                return 4 * barW + 3 * barW * 0.55f;
-            case StatusBarConfig.ICON_WIFI:
-            case StatusBarConfig.ICON_SILENT:
-            case StatusBarConfig.ICON_VIBRATION:
-            case StatusBarConfig.ICON_ALARM:
-                return size;
-            case StatusBarConfig.ICON_VPN:
-                textPaint.setTextSize(size * 0.72f);
-                float w = textPaint.measureText("VPN");
-                textPaint.setTextSize(dp(c.getInt(StatusBarConfig.K_CLOCK_SIZE)));
-                return w;
-            case StatusBarConfig.ICON_BATTERY:
-                float bodyW = size * 1.22f;
-                return bodyW + dp(1) + size * 0.09f;
-            default:
-                return size;
-        }
-    }
-
-    private void drawIcon(Canvas canvas, int icon, float x, float centerY, float iconSize,
-                          StatusBarConfig c, StatusBarStateProvider.State state, int clockColor, int iconColor) {
+    private void drawIcon(Canvas canvas, int icon, float x, float centerY, float size,
+                          StatusBarConfig c, StatusBarStateProvider.State state, int iconColor,
+                          String percentText, float factor) {
         int color = c.iconColor(icon);
-        float scale = c.scaleOf(icon);
         switch (icon) {
             case StatusBarConfig.ICON_CELLULAR:
-                StatusBarIconRenderer.drawCellular(canvas, x, centerY, iconSize * scale, color,
+                StatusBarIconRenderer.drawCellular(canvas, x, centerY, size, color,
                     state.cellularBars, 0.28f);
                 break;
             case StatusBarConfig.ICON_WIFI:
-                StatusBarIconRenderer.drawWifi(canvas, x, centerY, iconSize * scale, color,
+                StatusBarIconRenderer.drawWifi(canvas, x, centerY, size, color,
                     state.wifiValidated ? 3 : 1, !state.wifiValidated);
                 break;
             case StatusBarConfig.ICON_SILENT:
-                StatusBarIconRenderer.drawSilent(canvas, x, centerY, iconSize * scale, color);
+                StatusBarIconRenderer.drawSilent(canvas, x, centerY, size, color);
                 break;
             case StatusBarConfig.ICON_VIBRATION:
-                StatusBarIconRenderer.drawVibration(canvas, x, centerY, iconSize * scale, color);
+                StatusBarIconRenderer.drawVibration(canvas, x, centerY, size, color);
                 break;
             case StatusBarConfig.ICON_ALARM:
-                StatusBarIconRenderer.drawAlarm(canvas, x, centerY, iconSize * scale, color);
+                StatusBarIconRenderer.drawAlarm(canvas, x, centerY, size, color);
                 break;
             case StatusBarConfig.ICON_VPN:
-                StatusBarIconRenderer.drawVpnText(canvas, x, centerY, iconSize * scale * 0.62f, color,
-                    Typeface.create("sans-serif-medium", Typeface.BOLD));
+                StatusBarIconRenderer.drawVpnText(canvas, x, centerY, size, color);
+                break;
+            case StatusBarConfig.ICON_NETWORK:
+                StatusBarIconRenderer.drawNetworkText(canvas, x, centerY, size, color, state.networkType);
+                break;
+            case StatusBarConfig.ICON_GPS:
+                StatusBarIconRenderer.drawGpsArrow(canvas, x, centerY, size, color);
                 break;
             case StatusBarConfig.ICON_BATTERY: {
                 int level = state.batteryLevel;
-                boolean showPercent = c.getBool(StatusBarConfig.K_SHOW_BATTERY_PERCENT);
-                float bodyH = iconSize * scale * 0.58f;
-                percentPaint.setColor(contrastPercentColor(c, iconColor, level));
-                percentPaint.setTextSize(bodyH * 0.62f);
-                percentPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-                percentPaint.setFakeBoldText(true);
-                StatusBarIconRenderer.drawBattery(canvas, x, centerY, iconSize * scale, color,
-                    level, state.batteryCharging, showPercent,
-                    showPercent ? String.valueOf(level) : null, percentPaint, 0.32f);
+                float percentWidth = 0;
+                if (percentText != null) {
+                    percentPaint.setColor(color);
+                    percentPaint.setTextSize(size * 0.62f);
+                    percentPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                    percentWidth = percentPaint.measureText(percentText) + dp(2.5f);
+                    float baseline = centerY + (percentPaint.descent() - percentPaint.ascent()) / 2f - percentPaint.descent();
+                    canvas.drawText(percentText, Math.round(x), baseline, percentPaint);
+                }
+                StatusBarIconRenderer.drawBattery(canvas, x + percentWidth, centerY, size, color,
+                    level, state.batteryCharging, 0.32f);
                 break;
             }
         }
-    }
-
-    private int contrastPercentColor(StatusBarConfig c, int iconColor, int level) {
-        // over the green/red fill the iOS percentage is white; otherwise it matches the icon color
-        if (level >= 0 && (level > 62)) {
-            int bg = StatusBarConfig.isDarkTheme() ? 0xFF000000 : 0xFFFFFFFF;
-            return bg;
-        }
-        return iconColor;
     }
 }

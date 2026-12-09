@@ -182,6 +182,8 @@ public class StatusBarStudioActivity extends BaseFragment {
         rows.add(Row.check(S(R.string.SB_ShowAlarm), StatusBarConfig.K_SHOW_ALARM, "sb"));
         rows.add(Row.check(S(R.string.SB_ShowVPN), StatusBarConfig.K_SHOW_VPN, "sb"));
         rows.add(Row.check(S(R.string.SB_ShowBattery), StatusBarConfig.K_SHOW_BATTERY, "sb"));
+        rows.add(Row.check(S(R.string.SB_ShowNetworkTech), StatusBarConfig.K_SHOW_NETWORK, "sb"));
+        rows.add(Row.check(S(R.string.SB_ShowGPS), StatusBarConfig.K_SHOW_GPS, "sb"));
         rows.add(Row.button(S(R.string.SB_ConfigureIcons), "configure_icons", "sb"));
         rows.add(Row.shadow());
 
@@ -553,8 +555,12 @@ public class StatusBarStudioActivity extends BaseFragment {
             case StatusBarConfig.ICON_VPN:
                 return R.string.SB_IconVPN;
             case StatusBarConfig.ICON_BATTERY:
-            default:
                 return R.string.SB_IconBattery;
+            case StatusBarConfig.ICON_NETWORK:
+                return R.string.SB_IconNetwork;
+            case StatusBarConfig.ICON_GPS:
+            default:
+                return R.string.SB_IconGPS;
         }
     }
 

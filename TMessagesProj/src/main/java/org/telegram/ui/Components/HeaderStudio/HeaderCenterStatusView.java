@@ -65,6 +65,12 @@ public class HeaderCenterStatusView extends FrameLayout implements NotificationC
         content.setGravity(Gravity.CENTER_VERTICAL);
         content.setClipChildren(false);
         content.setClipToPadding(false);
+        // Always render the Stars icon BEFORE the "Chats" text (leading position), exactly
+        // like the "⭐ Chats" design — in RTL locales LinearLayout would otherwise mirror
+        // the row and place the star after the text, which users reported as the star
+        // sitting "behind" the title. Forcing LTR pins the star to the visual left of
+        // the text on every device and language.
+        content.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
 
         starsIcon = new ImageView(context);
         try {

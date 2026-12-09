@@ -66,6 +66,52 @@ jobs:
         run: |
           echo "sdk.dir=${ANDROID_HOME}" >> local.properties
 
+      # ---- signing stability guard ----
+      # The installed APK must accept every future update, so the signing key may
+      # never change. The keystore itself lives in the repository Actions cache
+      # (NEVER committed to this public repo, no passwords stored here — only the
+      # standard Android debug credentials). TELEIOS_SIGNING_FINGERPRINT pins the
+      # key: once set, any key drift or cache loss FAILS the build instead of
+      # silently picking a new key, so an update can never break installed devices.
+      - name: Restore stable signing keystore
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.android/debug.keystore
+            ~/.android-signing
+          key: teleios-signing-v1
+
+      - name: Install / verify stable signing keystore
+        env:
+          EXPECTED_FINGERPRINT: ${{ vars.TELEIOS_SIGNING_FINGERPRINT }}
+        run: |
+          set -e
+          mkdir -p ~/.android
+          STORE="$HOME/.android/debug.keystore"
+          RECORD="$HOME/.android-signing/fingerprint.txt"
+          FP() { keytool -list -v -keystore "$STORE" -storepass android -alias androiddebugkey 2>/dev/null | grep 'SHA256:' | head -1 | awk '{print $2}'; }
+          if [ -n "$EXPECTED_FINGERPRINT" ] && [ ! -f "$STORE" ]; then
+            echo "::error::The pinned signing keystore is missing (Actions cache lost). Refusing to build: a new key would break updates on installed devices."
+            exit 1
+          fi
+          if [ ! -f "$STORE" ]; then
+            # one-time bootstrap: create the keystore every future build will reuse
+            keytool -genkeypair -v -keystore "$STORE" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10950 -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
+            ACTUAL="$(FP)"
+            mkdir -p ~/.android-signing
+            echo "$ACTUAL" > "$RECORD"
+            echo "::warning::Bootstrap: permanent Tele iOS signing key created (SHA-256 $ACTUAL). Pin it in the repository variable TELEIOS_SIGNING_FINGERPRINT."
+            exit 0
+          fi
+          ACTUAL="$(FP)"
+          if [ -n "$EXPECTED_FINGERPRINT" ] && [ "$ACTUAL" != "$EXPECTED_FINGERPRINT" ]; then
+            echo "::error::Signing keystore fingerprint drifted (expected $EXPECTED_FINGERPRINT, got $ACTUAL). Refusing to build."
+            exit 1
+          fi
+          mkdir -p ~/.android-signing
+          echo "$ACTUAL" > "$RECORD"
+          echo "Stable signing keystore verified (SHA-256 $ACTUAL)."
+
       - name: Tune Gradle JVM args to runner memory
         run: |
           MEMORY_KB=$(awk '/MemTotal/ {print $2}' /proc/meminfo)

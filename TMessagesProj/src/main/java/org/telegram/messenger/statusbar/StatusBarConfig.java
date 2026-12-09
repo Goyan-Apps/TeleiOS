@@ -57,6 +57,8 @@ public final class StatusBarConfig {
     public static final String K_SHOW_ALARM = "sb_show_alarm";
     public static final String K_SHOW_VPN = "sb_show_vpn";
     public static final String K_SHOW_BATTERY = "sb_show_battery";
+    public static final String K_SHOW_NETWORK = "sb_show_network";  // 3G / 4G / 5G label
+    public static final String K_SHOW_GPS = "sb_show_gps";          // location arrow
 
     // ---- layout ----
     public static final String K_CLOCK_POS = "sb_clock_pos";     // 0 = left (iOS), 1 = right
@@ -86,8 +88,20 @@ public final class StatusBarConfig {
     public static final int ICON_ALARM = 4;
     public static final int ICON_VPN = 5;
     public static final int ICON_BATTERY = 6;
-    public static final String[] ICON_NAMES = { "cellular", "wifi", "silent", "vibration", "alarm", "vpn", "battery" };
-    public static final int[] ICON_DEFAULT_ORDER = { 0, 1, 2, 3, 4, 5, 6 };
+    public static final int ICON_NETWORK = 7;
+    public static final int ICON_GPS = 8;
+    public static final int ICON_COUNT = 9;
+    public static final String[] ICON_NAMES = { "cellular", "wifi", "silent", "vibration", "alarm", "vpn", "battery", "network", "gps" };
+    /**
+     * Default order follows the standard iPhone status bar cluster (left to right):
+     * alarm, quiet/silent, vibration, location arrow, VPN, Wi-Fi, network type,
+     * cellular bars, battery. Values map ICON_* index -> order; lower order draws first.
+     */
+    public static final int[] ICON_DEFAULT_ORDER = { 7, 5, 1, 2, 0, 4, 8, 6, 3 };
+
+    /** Bumped when the built-in default order changes so existing installs migrate once. */
+    public static final String K_DEFAULTS_VERSION = "sb_defaults_version";
+    public static final int DEFAULTS_VERSION = 2;
 
     private static final HashMap<String, Integer> DEFAULTS = new HashMap<>();
 
@@ -106,6 +120,9 @@ public final class StatusBarConfig {
         d(K_SHOW_ALARM, 1);
         d(K_SHOW_VPN, 1);
         d(K_SHOW_BATTERY, 1);
+        d(K_SHOW_NETWORK, 1);
+        d(K_SHOW_GPS, 1);
+        d(K_DEFAULTS_VERSION, DEFAULTS_VERSION);
         d(K_CLOCK_POS, 0);
         d(K_ICONS_POS, 0);
         d(K_PADDING_H, 22);
@@ -192,6 +209,31 @@ public final class StatusBarConfig {
         for (String key : DEFAULTS.keySet()) {
             values.put(key, prefs.getInt(key, def(key)));
         }
+        migrateOrderIfNeeded(prefs);
+    }
+
+    /**
+     * Installs updated built-in icon orders exactly once per version bump. Users who
+     * customized the order themselves get the new iOS default once, too — the previous
+     * version never persisted whether an order was customized or stock, so this is the
+     * only way to bring existing installs onto the standard iPhone layout.
+     */
+    private void migrateOrderIfNeeded(SharedPreferences prefs) {
+        try {
+            int stored = prefs.getInt(K_DEFAULTS_VERSION, 0);
+            if (stored >= DEFAULTS_VERSION) {
+                return;
+            }
+            SharedPreferences.Editor editor = prefs.edit();
+            for (int i = 0; i < ICON_NAMES.length; i++) {
+                int order = i < ICON_DEFAULT_ORDER.length ? ICON_DEFAULT_ORDER[i] : i;
+                values.put(K_ORDER_PREFIX + ICON_NAMES[i], order);
+                editor.putInt(K_ORDER_PREFIX + ICON_NAMES[i], order);
+            }
+            values.put(K_DEFAULTS_VERSION, DEFAULTS_VERSION);
+            editor.putInt(K_DEFAULTS_VERSION, DEFAULTS_VERSION);
+            editor.apply();
+        } catch (Throwable ignore) {}
     }
 
     private int def(String key) {
