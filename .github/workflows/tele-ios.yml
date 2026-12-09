@@ -83,7 +83,9 @@ jobs:
 
       - name: Install / verify stable signing keystore
         env:
-          EXPECTED_FINGERPRINT: ${{ vars.TELEIOS_SIGNING_FINGERPRINT }}
+          # public certificate fingerprint of the permanent Tele iOS signing key —
+          # repo variable overrides this literal when present
+          EXPECTED_FINGERPRINT: ${{ vars.TELEIOS_SIGNING_FINGERPRINT || '533BA729ACEDEC26DF8BA228E694DD0EC6758A4C013CFD75705BEC9C54995F2F' }}
         run: |
           set -e
           mkdir -p ~/.android
