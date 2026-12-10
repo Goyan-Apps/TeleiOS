@@ -11735,9 +11735,6 @@
     <string name="SB_IconVibration">Vibration mode</string>
     <string name="SB_IconAlarm">Alarm</string>
     <string name="SB_IconVPN">VPN</string>
-<<<<<<< HEAD
-    <string name="SB_IconBattery">Battery</string></resources>
-=======
     <string name="SB_IconBattery">Battery</string>
     <string name="SB_IconNetwork">Network type</string>
     <string name="SB_IconGPS">GPS / location</string>
@@ -11751,4 +11748,3 @@
     <string name="SBC_StateNoNetwork">No network</string>
     <string name="SBC_StateChats">Chats</string>
 </resources>
->>>>>>> b61406a (status bar: dynamic collision-free layout, crisp iOS icons, network tech + GPS + battery percent; header studio: settings export/import; center header: star always leads the title)
