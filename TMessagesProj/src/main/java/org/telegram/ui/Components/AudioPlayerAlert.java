@@ -321,7 +321,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         // provider with a fixed readable palette so every icon/text stays white on the
         // dark navy glass in both light and dark themes
         final Theme.ResourcesProvider originalPlayerProvider = resourcesProvider;
-        Theme.ResourcesProvider glassProvider = new Theme.ResourcesProvider() {
+        final Theme.ResourcesProvider playerProvider = new Theme.ResourcesProvider() {
             @Override
             public int getColor(int key) {
                 // theme keys are not compile-time constants — use an if-chain
@@ -353,8 +353,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                 return originalPlayerProvider != null ? originalPlayerProvider.getColor(key) : Theme.getDefaultColor(key);
             }
         };
-        resourcesProvider = glassProvider;
-        this.resourcesProvider = glassProvider;
+        this.resourcesProvider = playerProvider;
 
         TAG = DownloadController.getInstance(currentAccount).generateObserverTag();
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.messagePlayingDidReset);
@@ -559,7 +558,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         containerView.setWillNotDraw(false);
         containerView.setPadding(backgroundPaddingLeft, 0, backgroundPaddingLeft, 0);
 
-        actionBar = new ActionBar(context, resourcesProvider) {
+        actionBar = new ActionBar(context, playerProvider) {
             @Override
             public void setAlpha(float alpha) {
                 super.setAlpha(alpha);
@@ -568,16 +567,16 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         };
         actionBar.setBackgroundColor(0);
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
-        ThemeBind.actionBarItemsColor(actionBar, Theme.key_player_actionBarTitle, resourcesProvider, false);
-        ThemeBind.actionBarItemsBackgroundColor(actionBar, Theme.key_player_actionBarSelector, resourcesProvider, false);
-        ThemeBind.actionBarTitleColor(actionBar, Theme.key_player_actionBarTitle, resourcesProvider);
-        ThemeBind.actionBarSubtitleColor(actionBar, Theme.key_player_actionBarSubtitle, resourcesProvider);
+        ThemeBind.actionBarItemsColor(actionBar, Theme.key_player_actionBarTitle, playerProvider, false);
+        ThemeBind.actionBarItemsBackgroundColor(actionBar, Theme.key_player_actionBarSelector, playerProvider, false);
+        ThemeBind.actionBarTitleColor(actionBar, Theme.key_player_actionBarTitle, playerProvider);
+        ThemeBind.actionBarSubtitleColor(actionBar, Theme.key_player_actionBarSubtitle, playerProvider);
         actionBar.setOccupyStatusBar(true);
 
         final ActionBarMenu menu = actionBar.createMenu();
         menu.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
         actionBarBackground = new View(context);
-        ThemeBind.backgroundColor(actionBarBackground, Theme.key_dialogBackground, resourcesProvider);
+        ThemeBind.backgroundColor(actionBarBackground, Theme.key_dialogBackground, playerProvider);
         actionBar.addView(actionBarBackground, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
         actionBarBackground.setAlpha(0.0f);
         actionBar.setAlpha(0.0f);
@@ -598,7 +597,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         actionBarShadow.setBackgroundResource(R.drawable.header_shadow);
 
         playerShadow = new View(context);
-        ThemeBind.backgroundColor(playerShadow, Theme.key_dialogShadowLine, resourcesProvider);
+        ThemeBind.backgroundColor(playerShadow, Theme.key_dialogShadowLine, playerProvider);
                 playerLayout = new FrameLayout(context) {
             // Tele iOS — full-screen iOS arrangement: big centered artwork, info row
             // below it, thin seekbar, centered controls and the bottom output/speed/queue
@@ -757,7 +756,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         };
         playerLayout.addView(authorTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT, 14, 47, 20, 0));
 
-        seekBarView = new SeekBarView(context, resourcesProvider) {
+        seekBarView = new SeekBarView(context, playerProvider) {
             @Override
             boolean onTouch(MotionEvent ev) {
                 if (rewindingState != 0) {
@@ -803,25 +802,25 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
         progressView = new LineProgressView(context);
         progressView.setVisibility(View.INVISIBLE);
-        ThemeBind.backgroundColor(progressView, Theme.key_player_progressBackground, resourcesProvider);
+        ThemeBind.backgroundColor(progressView, Theme.key_player_progressBackground, playerProvider);
         progressView.setProgressColor(getThemedColor(Theme.key_player_progress));
         playerLayout.addView(progressView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 2, Gravity.TOP | Gravity.LEFT, 21, 90, 21, 0));
 
         timeTextView = new SimpleTextView(context);
         timeTextView.setTextSize(12);
         timeTextView.setText("0:00");
-        ThemeBind.textColor(timeTextView, Theme.key_player_time, resourcesProvider);
+        ThemeBind.textColor(timeTextView, Theme.key_player_time, playerProvider);
         timeTextView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         playerLayout.addView(timeTextView, LayoutHelper.createFrame(100, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT, 20, 98, 0, 0));
 
         durationTextView = new TextView(context);
         durationTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-        ThemeBind.textColor(durationTextView, Theme.key_player_time, resourcesProvider);
+        ThemeBind.textColor(durationTextView, Theme.key_player_time, playerProvider);
         durationTextView.setGravity(Gravity.CENTER);
         durationTextView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         playerLayout.addView(durationTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.RIGHT, 0, 96, 20, 0));
 
-        playbackSpeedButton = new ActionBarMenuItem(context, null, 0, getThemedColor(Theme.key_player_time), false, resourcesProvider);
+        playbackSpeedButton = new ActionBarMenuItem(context, null, 0, getThemedColor(Theme.key_player_time), false, playerProvider);
         playbackSpeedButton.setLongClickEnabled(false);
         playbackSpeedButton.setShowSubmenuByMove(false);
         playbackSpeedButton.setAdditionalYOffset(-dp(224));
@@ -835,7 +834,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         });
         playbackSpeedButton.setIcon(speedIcon = new SpeedIconDrawable(true));
         final float[] toggleSpeeds = new float[] { 1.0F, 1.5F, 2F };
-        speedSlider = new ActionBarMenuSlider.SpeedSlider(getContext(), resourcesProvider);
+        speedSlider = new ActionBarMenuSlider.SpeedSlider(getContext(), playerProvider);
         speedSlider.setRoundRadiusDp(6);
         speedSlider.setDrawShadow(true);
         speedSlider.setOnValueChange((value, isFinal) -> {
@@ -875,7 +874,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         playbackSpeedButton.setOnLongClickListener(view -> {
             final float speed = MediaController.getInstance().getPlaybackSpeed(true);
             speedSlider.setSpeed(speed, false);
-            ThemeBind.backgroundColor(speedSlider, Theme.key_actionBarDefaultSubmenuBackground, resourcesProvider);
+            ThemeBind.backgroundColor(speedSlider, Theme.key_actionBarDefaultSubmenuBackground, playerProvider);
             updatePlaybackButton(false);
             playbackSpeedButton.setDimMenu(.15f);
             playbackSpeedButton.toggleSubMenu(speedSlider, null);
@@ -1009,11 +1008,11 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         playerLayout.addView(bottomView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 100, Gravity.TOP | Gravity.LEFT, 0, 0, 0, 0));
 
         buttons[0] = shuffleButton;
-        buttons[4] = repeatButton = new ActionBarMenuItem(context, null, 0, 0, false, resourcesProvider);
+        buttons[4] = repeatButton = new ActionBarMenuItem(context, null, 0, 0, false, playerProvider);
         repeatButton.setLongClickEnabled(false);
         repeatButton.setShowSubmenuByMove(false);
         repeatButton.setAdditionalYOffset(-dp(166 + 48));
-        ThemeBind.selectorBackground(repeatButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(18)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
+        ThemeBind.selectorBackground(repeatButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(18)), null, ThemeBind.of(Theme.key_listSelector), playerProvider);
         if (messageObject != null && !messageObject.isVoice()) {
             bottomView.addView(repeatButton, LayoutHelper.createFrame(48, 48, Gravity.LEFT | Gravity.TOP));
         }        repeatButton.setOnClickListener(v -> {
@@ -1208,7 +1207,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         prevButton.setLayerColor("Triangle 3", iconColor);
         prevButton.setLayerColor("Triangle 4", iconColor);
         prevButton.setLayerColor("Rectangle 4", iconColor);
-        ThemeBind.selectorBackground(prevButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(22)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
+        ThemeBind.selectorBackground(prevButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(22)), null, ThemeBind.of(Theme.key_listSelector), playerProvider);
         if (messageObject != null && !messageObject.isVoice()) {
             bottomView.addView(prevButton, LayoutHelper.createFrame(48, 48, Gravity.LEFT | Gravity.TOP));
         }        prevButton.setContentDescription(LocaleController.getString(R.string.AccDescrPrevious));
@@ -1217,8 +1216,8 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         playButton.setScaleType(ImageView.ScaleType.CENTER);
         playButton.setImageDrawable(playPauseDrawable = new PlayPauseDrawable(34));
         playPauseDrawable.setPause(!MediaController.getInstance().isMessagePaused(), false);
-        ThemeBind.colorFilter(playButton, Theme.key_player_button, resourcesProvider, PorterDuff.Mode.MULTIPLY);
-        ThemeBind.selectorBackground(playButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(24)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
+        ThemeBind.colorFilter(playButton, Theme.key_player_button, playerProvider, PorterDuff.Mode.MULTIPLY);
+        ThemeBind.selectorBackground(playButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(24)), null, ThemeBind.of(Theme.key_listSelector), playerProvider);
         playButton.setBackgroundDrawable(createGlassCircle());
         bottomView.addView(playButton, LayoutHelper.createFrame(78, 78, Gravity.LEFT | Gravity.TOP));
         playButton.setOnClickListener(v -> {
@@ -1330,7 +1329,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         nextButton.setLayerColor("Triangle 4", iconColor);
         nextButton.setLayerColor("Rectangle 4", iconColor);
         nextButton.setRotation(180f);
-        ThemeBind.selectorBackground(nextButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(22)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
+        ThemeBind.selectorBackground(nextButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(22)), null, ThemeBind.of(Theme.key_listSelector), playerProvider);
         if (messageObject != null && !messageObject.isVoice()) {
             bottomView.addView(nextButton, LayoutHelper.createFrame(48, 48, Gravity.LEFT | Gravity.TOP));
         }        nextButton.setContentDescription(LocaleController.getString(R.string.Next));
@@ -1339,11 +1338,11 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         buttons[3] = nextButton;
 
 
-        optionsButton = new ActionBarMenuItem(context, null, 0, iconColor, false, resourcesProvider);
-        optionsButton.setIcon(optionsIcon = new ChooseQualityLayout.QualityIcon(context, R.drawable.ic_ab_other, resourcesProvider));
+        optionsButton = new ActionBarMenuItem(context, null, 0, iconColor, false, playerProvider);
+        optionsButton.setIcon(optionsIcon = new ChooseQualityLayout.QualityIcon(context, R.drawable.ic_ab_other, playerProvider));
         optionsButton.setLongClickEnabled(false);
         optionsButton.setAdditionalYOffset(-dp(157 + 40));
-        ThemeBind.selectorBackground(optionsButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(18)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
+        ThemeBind.selectorBackground(optionsButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(18)), null, ThemeBind.of(Theme.key_listSelector), playerProvider);
         optionsButton.setOnClickListener(this::showMenuOptions);
 
         playerLayout.addView(optionsButton, LayoutHelper.createFrame(44, 44, Gravity.TOP | Gravity.LEFT, 0, 0, 16, 0));
@@ -1382,11 +1381,11 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
         emptyImageView = new ImageView(context);
         emptyImageView.setImageResource(R.drawable.music_empty);
-        ThemeBind.colorFilter(emptyImageView, Theme.key_dialogEmptyImage, resourcesProvider, PorterDuff.Mode.MULTIPLY);
+        ThemeBind.colorFilter(emptyImageView, Theme.key_dialogEmptyImage, playerProvider, PorterDuff.Mode.MULTIPLY);
         emptyView.addView(emptyImageView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
 
         emptyTitleTextView = new TextView(context);
-        ThemeBind.textColor(emptyTitleTextView, Theme.key_dialogEmptyText, resourcesProvider);
+        ThemeBind.textColor(emptyTitleTextView, Theme.key_dialogEmptyText, playerProvider);
         emptyTitleTextView.setGravity(Gravity.CENTER);
         emptyTitleTextView.setText(LocaleController.getString(R.string.NoAudioFound));
         emptyTitleTextView.setTypeface(AndroidUtilities.bold());
@@ -1395,7 +1394,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         emptyView.addView(emptyTitleTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 0, 11, 0, 0));
 
         emptySubtitleTextView = new TextView(context);
-        ThemeBind.textColor(emptySubtitleTextView, Theme.key_dialogEmptyText, resourcesProvider);
+        ThemeBind.textColor(emptySubtitleTextView, Theme.key_dialogEmptyText, playerProvider);
         emptySubtitleTextView.setGravity(Gravity.CENTER);
         emptySubtitleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         emptySubtitleTextView.setPadding(dp(40), 0, dp(40), 0);
@@ -1444,7 +1443,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         listView.setVerticalScrollBarEnabled(false);
         containerView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT));
         listView.setAdapter(listAdapter = new ListAdapter(context));
-        ThemeBind.listGlowColor(listView, Theme.key_dialogScrollGlow, resourcesProvider);
+        ThemeBind.listGlowColor(listView, Theme.key_dialogScrollGlow, playerProvider);
         listView.setOnItemClickListener((view, position) -> {
             if (view instanceof AudioPlayerCell) {
                 ((AudioPlayerCell) view).didPressedButton();
@@ -1501,7 +1500,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             }
         });
 
-        saveToProfileButton = new ButtonWithCounterView(context, resourcesProvider).setRound();
+        saveToProfileButton = new ButtonWithCounterView(context, playerProvider).setRound();
         SpannableStringBuilder sb = new SpannableStringBuilder();
         sb.append("+ ");
         sb.setSpan(new ColoredImageSpan(R.drawable.filled_track_add), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -1514,13 +1513,13 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             }
             saveToProfile(messageObject1, true, () -> {}, false);
             setVisibleInProfile(true);
-            BulletinFactory.of((FrameLayout) containerView, resourcesProvider)
+            BulletinFactory.of((FrameLayout) containerView, playerProvider)
                 .createSimpleBulletin(R.raw.saved_messages, getString(R.string.AudioSaveToMyProfileSaved))
                 .show();
         });
         playerLayout.addView(saveToProfileButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 42, Gravity.FILL_HORIZONTAL | Gravity.BOTTOM, 12, 12, 12, 12));
 
-        unsaveFromProfileButton = new ButtonWithCounterView(context, resourcesProvider).setRound().setNeutral();
+        unsaveFromProfileButton = new ButtonWithCounterView(context, playerProvider).setRound().setNeutral();
         unsaveFromProfileButton.setText(getString(R.string.AudioRemoveFromProfile));
         unsaveFromProfileButton.setOnClickListener(v -> {
             final MessageObject messageObject1 = MediaController.getInstance().getPlayingMessageObject();
@@ -1529,7 +1528,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             }
             saveToProfile(messageObject1, false, () -> {}, false);
             setVisibleInProfile(false);
-            BulletinFactory.of((FrameLayout) containerView, resourcesProvider)
+            BulletinFactory.of((FrameLayout) containerView, playerProvider)
                 .createSimpleBulletin(R.raw.ic_delete, getString(R.string.AudioSaveToMyProfileUnsaved))
                 .show();
         });
@@ -1586,13 +1585,13 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         searchItem.setContentDescription(LocaleController.getString(R.string.Search));
         EditTextBoldCursor editText = searchItem.getSearchField();
         editText.setHint(LocaleController.getString(R.string.Search));
-        ThemeBind.textColor(editText, Theme.key_player_actionBarTitle, resourcesProvider);
-        ThemeBind.hintTextColor(editText, Theme.key_player_time, resourcesProvider);
-        ThemeBind.cursorColor(editText, Theme.key_player_actionBarTitle, resourcesProvider);
+        ThemeBind.textColor(editText, Theme.key_player_actionBarTitle, playerProvider);
+        ThemeBind.hintTextColor(editText, Theme.key_player_time, playerProvider);
+        ThemeBind.cursorColor(editText, Theme.key_player_actionBarTitle, playerProvider);
 
         if (isProfilePlaylist) {
             listView.setSections();
-            setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider));
+            setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray, playerProvider));
 
             actionBar.setAlpha(1.0f);
             actionBarBackground.setAlpha(0.0f);
