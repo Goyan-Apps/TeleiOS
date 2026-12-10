@@ -120,8 +120,9 @@ public class StatusBarOverlayView extends View implements StatusBarConfig.Listen
         if (preview) {
             state = StatusBarStateProvider.get().snapshotNow(getContext());
             // preview shows every enabled icon; unknown real values get honest defaults
+            // Tele iOS — the signal indicator is always completely full
             if (state.cellularBars == StatusBarStateProvider.CELLULAR_UNKNOWN && !state.cellularAirplane) {
-                state.cellularBars = 3;
+                state.cellularBars = 4;
             }
             if (state.batteryLevel < 0) {
                 state.batteryLevel = 80;
@@ -160,12 +161,12 @@ public class StatusBarOverlayView extends View implements StatusBarConfig.Listen
         textPaint.setTextAlign(Paint.Align.LEFT);
         textPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
 
-        // battery percentage text (iOS 15 style: "NN%" left of the battery glyph)
+        // battery level text (Tele iOS): the bare number drawn INSIDE the battery body
         boolean showBatteryPercent = c.getBool(StatusBarConfig.K_SHOW_BATTERY_PERCENT)
             && c.getBool(StatusBarConfig.K_SHOW_BATTERY);
         String percentText = null;
         if (showBatteryPercent && state.batteryLevel >= 0) {
-            percentText = state.batteryLevel + "%";
+            percentText = String.valueOf(state.batteryLevel);
         }
 
         float centerY = height / 2f + offsetV;
@@ -293,14 +294,9 @@ public class StatusBarOverlayView extends View implements StatusBarConfig.Listen
                 return StatusBarIconRenderer.gpsWidth(size);
             case StatusBarConfig.ICON_NETWORK:
                 return StatusBarIconRenderer.networkWidth(size, state.networkType);
-            case StatusBarConfig.ICON_BATTERY: {
-                float w = StatusBarIconRenderer.batteryWidth(size);
-                if (percentText != null) {
-                    percentPaint.setTextSize(size * 0.62f);
-                    w += percentPaint.measureText(percentText) + dp(2.5f);
-                }
-                return w;
-            }
+            case StatusBarConfig.ICON_BATTERY:
+                // the level number is drawn inside the body — no extra slot needed
+                return StatusBarIconRenderer.batteryWidth(size);
             default:
                 return size;
         }
@@ -347,8 +343,8 @@ public class StatusBarOverlayView extends View implements StatusBarConfig.Listen
         int color = c.iconColor(icon);
         switch (icon) {
             case StatusBarConfig.ICON_CELLULAR:
-                StatusBarIconRenderer.drawCellular(canvas, x, centerY, size, color,
-                    state.cellularBars, 0.28f);
+                // Tele iOS — the network signal is always rendered completely full
+                StatusBarIconRenderer.drawCellular(canvas, x, centerY, size, color, 4, 0.28f);
                 break;
             case StatusBarConfig.ICON_WIFI:
                 StatusBarIconRenderer.drawWifi(canvas, x, centerY, size, color,
@@ -374,17 +370,14 @@ public class StatusBarOverlayView extends View implements StatusBarConfig.Listen
                 break;
             case StatusBarConfig.ICON_BATTERY: {
                 int level = state.batteryLevel;
-                float percentWidth = 0;
                 if (percentText != null) {
-                    percentPaint.setColor(color);
-                    percentPaint.setTextSize(size * 0.62f);
-                    percentPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-                    percentWidth = percentPaint.measureText(percentText) + dp(2.5f);
-                    float baseline = centerY + (percentPaint.descent() - percentPaint.ascent()) / 2f - percentPaint.descent();
-                    canvas.drawText(percentText, Math.round(x), baseline, percentPaint);
+                    // Tele iOS — number inside the battery body, without the % sign
+                    StatusBarIconRenderer.drawBatteryWithLevelText(canvas, x, centerY, size, color,
+                        level, state.batteryCharging, 0.32f, percentText);
+                } else {
+                    StatusBarIconRenderer.drawBattery(canvas, x, centerY, size, color,
+                        level, state.batteryCharging, 0.32f);
                 }
-                StatusBarIconRenderer.drawBattery(canvas, x + percentWidth, centerY, size, color,
-                    level, state.batteryCharging, 0.32f);
                 break;
             }
         }

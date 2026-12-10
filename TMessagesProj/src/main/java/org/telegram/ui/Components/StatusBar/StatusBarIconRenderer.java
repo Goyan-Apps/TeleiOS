@@ -1,6 +1,7 @@
 package org.telegram.ui.Components.StatusBar;
 
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
@@ -58,7 +59,10 @@ public final class StatusBarIconRenderer {
 
     /** Slot width of the cellular icon at the given drawn size. */
     public static float cellularWidth(float size) {
-        return 4 * (size / 4.6f) + 3 * (size / 4.6f) * 0.55f;
+        // bars share the battery body's visual band (0.72 * size) — one alignment line
+        float maxH = size * 0.72f;
+        float barWidth = maxH / 4.6f;
+        return 4 * barWidth + 3 * barWidth * 0.55f;
     }
 
     /**
@@ -67,9 +71,9 @@ public final class StatusBarIconRenderer {
      * filled count 0..4; -1 (unknown) renders all bars empty.
      */
     public static float drawCellular(Canvas canvas, float x, float centerY, float size, int color, int filled, float dimAlpha) {
-        float barWidth = size / 4.6f;
+        float maxH = size * 0.72f; // same visual band as the battery body — all icons align
+        float barWidth = maxH / 4.6f;
         float gap = barWidth * 0.55f;
-        float maxH = size;
         float baseline = centerY + maxH / 2f; // common bottom edge, like the iPhone icon
         Paint active = fill(color);
         Paint dim = fill(color);
@@ -333,6 +337,45 @@ public final class StatusBarIconRenderer {
             path.lineTo(bx + s * 0.02f, by - s * 0.12f);
             path.close();
             canvas.drawPath(path, fill(0xFFFFFFFF));
+        }
+        return batteryWidth(size);
+    }
+
+    /**
+     * Battery with the remaining charge drawn INSIDE the body (Tele iOS): the body is
+     * a solid pill in the level color (charging green / low red / icon color) and the
+     * number sits centered inside it with the inverse tone, exactly like the iPhone
+     * status bar. The "%" sign is never drawn.
+     */
+    public static float drawBatteryWithLevelText(Canvas canvas, float x, float centerY, float size, int color,
+                                                 int levelPercent, boolean charging, float dimAlpha, String levelText) {
+        float bodyH = size * 0.72f;
+        float bodyW = size * 1.48f;
+        float nubW = size * 0.10f;
+        float radius = bodyH * 0.32f;
+        float top = centerY - bodyH / 2f;
+        float left = x;
+        int bodyColor = charging ? 0xFF34C759 : (levelPercent <= 20 && levelPercent >= 0 ? 0xFFFF3B30 : color);
+        rect.set(left, top, left + bodyW, top + bodyH);
+        canvas.drawRoundRect(rect, radius, radius, fill(bodyColor));
+        // nub
+        Paint nub = fill(color);
+        nub.setAlpha((int) (255 * dimAlpha));
+        rect.set(left + bodyW + dp(1), centerY - bodyH * 0.22f, left + bodyW + dp(1) + nubW, centerY + bodyH * 0.22f);
+        canvas.drawRoundRect(rect, nubW / 2f, nubW / 2f, nub);
+        // level number centered inside the body, always readable (inverse of the body tone)
+        if (levelText != null && !levelText.isEmpty()) {
+            float lum = (0.299f * Color.red(bodyColor) + 0.587f * Color.green(bodyColor) + 0.114f * Color.blue(bodyColor));
+            Paint text = fillPaint;
+            text.reset();
+            text.setAntiAlias(true);
+            text.setStyle(Paint.Style.FILL);
+            text.setColor(lum < 140f ? 0xFFFFFFFF : 0xFF1C1C1E);
+            text.setTextSize(size * 0.60f);
+            text.setTypeface(MEDIUM);
+            float tw = text.measureText(levelText);
+            float baseline = centerY + (text.descent() - text.ascent()) / 2f - text.descent();
+            canvas.drawText(levelText, left + (bodyW - tw) / 2f, baseline, text);
         }
         return batteryWidth(size);
     }
