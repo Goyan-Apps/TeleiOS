@@ -14,7 +14,7 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 
 /**
  * iOS Status Bar — configuration store.
- * Mirrors the HeaderStudioConfig architecture: values are cached in memory,
+ * Values are cached in memory,
  * SharedPreferences is only written on change (never read during draw), and the
  * singleton is created LAZILY (an eager static instance would run its constructor
  * before the defaults map is populated — the exact crash loop we fixed before).
