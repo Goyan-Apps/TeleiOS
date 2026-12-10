@@ -11,6 +11,7 @@ import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewOutlineProvider;
@@ -423,7 +424,7 @@ public class MainHeaderCapsulesView extends FrameLayout implements MainHeaderCon
         void setupGlass(BlurredBackgroundDrawableViewFactory factory, Theme.ResourcesProvider provider) {
             try {
                 BlurredBackgroundProviderBuilder builder = new BlurredBackgroundProviderBuilder(provider)
-                    .setBackgroundColor(0x00000000, 0x00000000)
+                    .setBackgroundColor((r, isDark) -> 0x00000000)
                     .setStrokeColorTop(0, 0)
                     .setStrokeColorBottom(0, 0)
                     .setShadowColor(0, 0)
