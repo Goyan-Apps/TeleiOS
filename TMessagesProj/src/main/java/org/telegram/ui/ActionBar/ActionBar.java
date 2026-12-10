@@ -2650,12 +2650,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 int badgeH = dp(23);
                 int badgeTop = t + (b - t - badgeH) / 2;
                 Paint badgePaint = Theme.dialogs_countPaint;
-                rectTmp.set(badgeLeft, badgeTop, badgeRight, badgeTop + badgeH);
+                RectF badgeRect = new RectF(badgeLeft, badgeTop, badgeRight, badgeTop + badgeH);
                 int savedBadgeColor = badgePaint.getColor();
                 int savedTextColor = Theme.dialogs_countTextPaint.getColor();
                 boolean dark = Theme.isCurrentThemeDark();
                 badgePaint.setColor(dark ? 0xF2FFFFFF : 0xE6202020);
-                canvas.drawRoundRect(rectTmp, badgeH / 2f, badgeH / 2f, badgePaint);
+                canvas.drawRoundRect(badgeRect, badgeH / 2f, badgeH / 2f, badgePaint);
                 Theme.dialogs_countTextPaint.setColor(dark ? 0xFF1C1C1E : 0xFFFFFFFF);
                 canvas.save();
                 canvas.translate(badgeLeft, badgeTop + (badgeH - backUnreadLayout.getHeight()) / 2f);
