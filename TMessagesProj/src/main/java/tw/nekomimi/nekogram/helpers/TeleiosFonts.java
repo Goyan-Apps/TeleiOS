@@ -18,6 +18,12 @@ import java.util.Map;
  * Typeface.create("sans-serif...") or use the platform default paint typeface
  * then render with Naskh, while emoji, monospace and serif stay untouched.
  *
+ * This class must stay self-contained: it loads the font assets itself and
+ * deliberately does NOT reference TypefaceHelper from apply() — TypefaceHelper's
+ * static initializer touches LocaleController/MessagesController, which needs the
+ * native library, and calling it too early (before NativeLoader.initNativeLibs)
+ * throws UnsatisfiedLinkError inside <clinit> and permanently poisons the class.
+ *
  * Everything is wrapped in try/catch: if the reflection is blocked by the
  * platform (hidden API enforcement), the app simply keeps the system font —
  * the per-category defaults in TypefaceHelper still apply the Naskh assets to
@@ -25,9 +31,35 @@ import java.util.Map;
  */
 public final class TeleiosFonts {
 
-    private static boolean applied;
+    private static volatile boolean applied;
+    private static volatile Typeface teleiosRegular;
+    private static volatile Typeface teleiosBold;
 
     private TeleiosFonts() {
+    }
+
+    /**
+     * Loads (and caches) one of the bundled Naskh assets; safe to call from any
+     * point after ApplicationLoader.applicationContext exists.
+     */
+    public static Typeface getDefaultFont(boolean bold) {
+        Typeface cached = bold ? teleiosBold : teleiosRegular;
+        if (cached != null) {
+            return cached;
+        }
+        try {
+            Typeface tf = Typeface.createFromAsset(ApplicationLoader.applicationContext.getAssets(),
+                    bold ? "fonts/NotoNaskhArabic-Bold.ttf" : "fonts/NotoNaskhArabic-Regular.ttf");
+            if (bold) {
+                teleiosBold = tf;
+            } else {
+                teleiosRegular = tf;
+            }
+            return tf;
+        } catch (Throwable t) {
+            FileLog.e("TeleiOS: failed to load default Naskh font", t);
+            return null;
+        }
     }
 
     public static void apply() {
@@ -36,8 +68,8 @@ public final class TeleiosFonts {
         }
         applied = true;
         try {
-            Typeface regular = TypefaceHelper.getTeleiosDefaultFont(false);
-            Typeface bold = TypefaceHelper.getTeleiosDefaultFont(true);
+            Typeface regular = getDefaultFont(false);
+            Typeface bold = getDefaultFont(true);
             if (regular == null) {
                 return;
             }
@@ -83,12 +115,5 @@ public final class TeleiosFonts {
         } catch (Throwable t) {
             // final-field writes can be blocked on newer Android versions — not fatal
         }
-    }
-
-    /** Re-applies the swap (e.g. after a theme recreate that rebuilds paints). */
-    public static void ensureApplied() {
-        applied = false;
-        apply();
-        TypefaceHelper.clearAllFontCaches();
     }
 }

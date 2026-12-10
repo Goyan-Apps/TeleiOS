@@ -328,11 +328,6 @@ public class ApplicationLoader extends Application {
         super.onCreate();
         installCrashReportFilter();
 
-        // Tele iOS — apply the bundled Noto Naskh Arabic as the app-wide default font
-        // (system font-family swap; safe no-op if the platform blocks the reflection).
-        // Skipped in the widget engine's isolated process below via the early return.
-        tw.nekomimi.nekogram.helpers.TeleiosFonts.apply();
-
         // The widget engine's isolated process has no files, network or accounts: none of the client starts there.
         if (org.telegram.utils.twidget.WidgetEngineService.isEngineProcess()) {
             return;
@@ -377,6 +372,17 @@ public class ApplicationLoader extends Application {
             ConnectionsManager.native_setJava(false);
         } catch (UnsatisfiedLinkError error) {
             throw new RuntimeException("can't load native libraries " +  Build.CPU_ABI + " lookup folder " + NativeLoader.getAbiFolder());
+        }
+
+        // Tele iOS — apply the bundled Noto Naskh Arabic as the app-wide default font.
+        // MUST run after the native library is loaded and BEFORE any UI is built:
+        // an earlier attempt touched LocaleController/MessagesController while the
+        // native lib was still missing, which poisoned TypefaceHelper's class init
+        // and crashed the app on startup.
+        try {
+            tw.nekomimi.nekogram.helpers.TeleiosFonts.apply();
+        } catch (Throwable t) {
+            FileLog.e(t);
         }
         new ForegroundDetector(this) {
             @Override

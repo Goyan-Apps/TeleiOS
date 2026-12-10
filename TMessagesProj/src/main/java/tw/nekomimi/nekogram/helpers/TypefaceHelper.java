@@ -123,27 +123,9 @@ public class TypefaceHelper {
     // Tele iOS — the app-wide default text font: bundled Noto Naskh Arabic (regular +
     // bold). Used for the regular/bold categories whenever the user has not picked a
     // custom font, so Telegram's medium/bold asset typefaces render with Naskh too.
-    private static Typeface teleiosRegular;
-    private static Typeface teleiosBold;
-
     public static Typeface getTeleiosDefaultFont(boolean bold) {
-        Typeface cached = bold ? teleiosBold : teleiosRegular;
-        if (cached != null) {
-            return cached;
-        }
-        try {
-            Typeface tf = Typeface.createFromAsset(ApplicationLoader.applicationContext.getAssets(),
-                    bold ? "fonts/NotoNaskhArabic-Bold.ttf" : "fonts/NotoNaskhArabic-Regular.ttf");
-            if (bold) {
-                teleiosBold = tf;
-            } else {
-                teleiosRegular = tf;
-            }
-            return tf;
-        } catch (Throwable t) {
-            FileLog.e("TeleiOS: failed to load default Naskh font", t);
-            return null;
-        }
+        // delegates to TeleiosFonts (self-contained loader + shared cache)
+        return TeleiosFonts.getDefaultFont(bold);
     }
 
     private static Typeface defaultTeleiosFont(String category) {
