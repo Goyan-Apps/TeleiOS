@@ -952,7 +952,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             subtitleTextView.setTextSizePx(dp(12.5f));
         }
         if (animatedSubtitleTextView != null) {
-            animatedSubtitleTextView.setTextSizePx(dp(12.5f));
+            animatedSubtitleTextView.setTextSize(dp(12.5f));
         }
         glassMode = true;
     }
