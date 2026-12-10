@@ -648,7 +648,7 @@ public class MainHeaderCustomizerActivity extends BaseFragment {
         private final MainHeaderCapsulesView capsules;
         private final TextView caption;
         private final Paint statusBarPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final int stripWidth = Math.min(AndroidUtilities.displaySize.x - dp(48), dp(360));
+        private final int stripWidth = (int) Math.min(AndroidUtilities.displaySize.x - dp(48), dp(340)); // px
 
         public PreviewContainer(Context context) {
             super(context);
@@ -683,7 +683,10 @@ public class MainHeaderCustomizerActivity extends BaseFragment {
             capsules.setPreviewSource(fakeList);
             deviceStrip.addView(capsules, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
 
-            addView(deviceStrip, LayoutHelper.createLinear(stripWidth, dp(300), Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 0, 0, 0));
+            // stripWidth is in px (displaySize.x based) — LayoutHelper.createLinear takes
+            // dp, so size the strip directly in px: with a px value fed into a dp helper
+            // the strip (and the trailing capsule at its right edge) landed off-screen
+            addView(deviceStrip, new FrameLayout.LayoutParams(stripWidth, dp(300), Gravity.CENTER_HORIZONTAL | Gravity.TOP));
 
             caption = new TextView(context);
             caption.setTextSize(12);

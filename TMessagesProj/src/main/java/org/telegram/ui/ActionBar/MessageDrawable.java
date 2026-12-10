@@ -22,7 +22,6 @@ import android.graphics.drawable.NinePatchDrawable;
 import androidx.core.graphics.ColorUtils;
 
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.SharedConfig;
 import org.telegram.ui.Components.MotionBackgroundDrawable;
 import org.telegram.ui.Components.blur3.utils.NinePatchBuilder;
 
@@ -88,6 +87,14 @@ public class MessageDrawable extends Drawable {
     public static final int TYPE_TEXT = 0;
     public static final int TYPE_MEDIA = 1;
     public static final int TYPE_PREVIEW = 2;
+
+    // Tele iOS — final fixed bubble design (pixel-matched to the reference screenshots,
+    // 720x1600 @ density 2.0): uniform 14dp corners (measured 23.6px ≈ 12dp with JPEG
+    // antialiasing, 14dp matches the softness best) and one continuous liquid-glass
+    // fin tail at the bottom outer corner. No user-facing settings.
+    public static final int IOS_BUBBLE_RADIUS_DP = 14;
+    // width of the strip the cell reserves on the tail side (matches the legacy dp(8) contract)
+    private static final float IOS_TAIL_STRIP_DP = 8;
 
     Drawable transitionDrawable;
     int transitionDrawableColor;
@@ -354,7 +361,7 @@ public class MessageDrawable extends Drawable {
         } else if (overrideRounding > 0) {
             newRad = 0;
         } else {
-            newRad = dp(SharedConfig.bubbleRadius);
+            newRad = dp(IOS_BUBBLE_RADIUS_DP);
         }
         int idx;
         if (isTopNear && isBottomNear) {
@@ -478,7 +485,7 @@ public class MessageDrawable extends Drawable {
         if (gradientShader == null && !isSelected && crossfadeFromDrawable == null) {
             return null;
         }
-        int newRad = dp(SharedConfig.bubbleRadius);
+        int newRad = dp(IOS_BUBBLE_RADIUS_DP);
         int idx;
         if (isTopNear && isBottomNear) {
             idx = 3;
@@ -604,14 +611,14 @@ public class MessageDrawable extends Drawable {
             rad = overrideRoundRadius;
             nearRad = overrideRoundRadius;
         } else if (overrideRounding > 0) {
-            rad = AndroidUtilities.lerp(dp(SharedConfig.bubbleRadius), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
-            nearRad = AndroidUtilities.lerp(dp(Math.min(6, SharedConfig.bubbleRadius)), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
+            rad = AndroidUtilities.lerp(dp(IOS_BUBBLE_RADIUS_DP), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
+            nearRad = AndroidUtilities.lerp(dp(6), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
         } else if (currentType == TYPE_PREVIEW) {
             rad = dp(6);
             nearRad = dp(6);
         } else {
-            rad = dp(SharedConfig.bubbleRadius);
-            nearRad = dp(Math.min(6, SharedConfig.bubbleRadius));
+            rad = dp(IOS_BUBBLE_RADIUS_DP);
+            nearRad = dp(6);
         }
         int smallRad = dp(6);
 
@@ -667,14 +674,14 @@ public class MessageDrawable extends Drawable {
             rad = overrideRoundRadius;
             nearRad = overrideRoundRadius;
         } else if (overrideRounding > 0) {
-            rad = AndroidUtilities.lerp(dp(SharedConfig.bubbleRadius), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
-            nearRad = AndroidUtilities.lerp(dp(Math.min(6, SharedConfig.bubbleRadius)), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
+            rad = AndroidUtilities.lerp(dp(IOS_BUBBLE_RADIUS_DP), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
+            nearRad = AndroidUtilities.lerp(dp(6), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
         } else if (currentType == TYPE_PREVIEW) {
             rad = dp(6);
             nearRad = dp(6);
         } else {
-            rad = dp(SharedConfig.bubbleRadius);
-            nearRad = dp(Math.min(6, SharedConfig.bubbleRadius));
+            rad = dp(IOS_BUBBLE_RADIUS_DP);
+            nearRad = dp(6);
         }
         int smallRad = dp(6);
         int top = Math.max(bounds.top, 0);
@@ -714,7 +721,9 @@ public class MessageDrawable extends Drawable {
                 if (currentType == TYPE_MEDIA) {
                     path.moveTo(bounds.right - dp(8) - radToUse, bounds.bottom - padding);
                 } else {
-                    path.moveTo(bounds.right - dp(2.6f), bounds.bottom - padding);
+                    // Tele iOS — start on the bottom edge right of the tail notch; the fin
+                    // closes the path back to this point (single continuous outline)
+                    path.moveTo(bounds.right - dp(IOS_TAIL_STRIP_DP) - dp(15), bounds.bottom - padding);
                 }
                 path.lineTo(bounds.left + padding + radToUse, bounds.bottom - padding);
                 rect.set(bounds.left + padding, bounds.bottom - padding - radToUse * 2, bounds.left + padding + radToUse * 2, bounds.bottom - padding);
@@ -762,10 +771,21 @@ public class MessageDrawable extends Drawable {
                     path.lineTo(bounds.right - padding, top - topY + currentBackgroundHeight);
                 }
             } else {
+                // Tele iOS — liquid fin tail at the bottom-right: the right edge runs
+                // down, the outer curve bulges out into a rounded tip hanging slightly
+                // below the body, and the inner curve returns with a concave notch
+                // that meets the bottom edge in a single smooth sweep (no triangle,
+                // no separate shape, nothing to configure)
                 if (drawFullBubble || currentType == TYPE_PREVIEW || customPaint || drawFullBottom) {
-                    path.lineTo(bounds.right - dp(8), bounds.bottom - padding - smallRad - dp(3));
-                    rect.set(bounds.right - dp(8), bounds.bottom - padding - smallRad * 2 - dp(9), bounds.right - dp(7) + smallRad * 2, bounds.bottom - padding - dp(1));
-                    path.arcTo(rect, 180, -83, false);
+                    int tailEdge = bounds.right - dp(IOS_TAIL_STRIP_DP);
+                    int bottomBody = bounds.bottom - padding;
+                    path.lineTo(tailEdge, bottomBody - dp(10));
+                    path.cubicTo(tailEdge + dp(1.1f), bottomBody - dp(5.2f),
+                        bounds.right - dp(5.5f), bottomBody - dp(1.6f),
+                        bounds.right - dp(1.4f), bottomBody + dp(1.2f));
+                    path.cubicTo(bounds.right - dp(5.8f), bottomBody + dp(1.9f),
+                        tailEdge - dp(2.4f), bottomBody + dp(1.1f),
+                        tailEdge - dp(15), bottomBody);
                 } else {
                     path.lineTo(bounds.right - dp(8), top - topY + currentBackgroundHeight);
                 }
@@ -777,7 +797,8 @@ public class MessageDrawable extends Drawable {
                 if (currentType == TYPE_MEDIA) {
                     path.moveTo(bounds.left + dp(8) + radToUse, bounds.bottom - padding);
                 } else {
-                    path.moveTo(bounds.left + dp(2.6f), bounds.bottom - padding);
+                    // Tele iOS — start right of the tail notch on the bottom edge
+                    path.moveTo(bounds.left + dp(IOS_TAIL_STRIP_DP) + dp(15), bounds.bottom - padding);
                 }
                 path.lineTo(bounds.right - padding - radToUse, bounds.bottom - padding);
                 rect.set(bounds.right - padding - radToUse * 2, bounds.bottom - padding - radToUse * 2, bounds.right - padding, bounds.bottom - padding);
@@ -819,10 +840,17 @@ public class MessageDrawable extends Drawable {
                     path.lineTo(bounds.left + padding, top - topY + currentBackgroundHeight);
                 }
             } else {
+                // Tele iOS — mirrored liquid fin tail at the bottom-left (incoming)
                 if (drawFullBubble || currentType == TYPE_PREVIEW || customPaint || drawFullBottom) {
-                    path.lineTo(bounds.left + dp(8), bounds.bottom - padding - smallRad - dp(3));
-                    rect.set(bounds.left + dp(7) - smallRad * 2, bounds.bottom - padding - smallRad * 2 - dp(9), bounds.left + dp(8), bounds.bottom - padding - dp(1));
-                    path.arcTo(rect, 0, 83, false);
+                    int tailEdge = bounds.left + dp(IOS_TAIL_STRIP_DP);
+                    int bottomBody = bounds.bottom - padding;
+                    path.lineTo(tailEdge, bottomBody - dp(10));
+                    path.cubicTo(tailEdge - dp(1.1f), bottomBody - dp(5.2f),
+                        bounds.left + dp(5.5f), bottomBody - dp(1.6f),
+                        bounds.left + dp(1.4f), bottomBody + dp(1.2f));
+                    path.cubicTo(bounds.left + dp(5.8f), bottomBody + dp(1.9f),
+                        tailEdge + dp(2.4f), bottomBody + dp(1.1f),
+                        tailEdge + dp(15), bottomBody);
                 } else {
                     path.lineTo(bounds.left + dp(8), top - topY + currentBackgroundHeight);
                 }

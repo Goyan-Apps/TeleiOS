@@ -3254,8 +3254,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             SimpleTextView textView = actionBar.getTitleTextView();
             ((SelectAnimatedEmojiDialog) selectAnimatedEmojiDialog.getContentView()).setScrimDrawable(textView != null && textView.getRightDrawable() == statusDrawable ? statusDrawable : null, textView);
         }
+        // Tele iOS — while the floating capsules own the header row the stories cell
+        // must not paint its own left-side copy of the connection state / proxy hint
+        // (the centered action bar overlay title stays the single instance)
         if (dialogStoriesCell != null) {
-            dialogStoriesCell.setTitleOverlayText(title, titleId);
+            if (isMainHeaderCapsulesActive()) {
+                dialogStoriesCell.setTitleOverlayText(null, 0);
+            } else {
+                dialogStoriesCell.setTitleOverlayText(title, titleId);
+            }
         }
     }
 
@@ -7728,6 +7735,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         searchIsShowed = show;
         glassEngine.invalidate();
+        // Tele iOS — keep the header row owned by the floating capsules across search
+        // open/close transitions (search re-shows the menu items it owns)
+        applyMainHeaderState();
         if (!show) {
             updateFilterTabs(false, animated);
         }
@@ -9169,6 +9179,19 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (headerCenterStatusView != null) {
             // the custom header has no central title — hide the ⭐ Chats status view while active
             headerCenterStatusView.setVisibility(enabled ? View.GONE : View.VISIBLE);
+        }
+        // the floating capsules own the header row: no magnifier / 3-dot icons under them
+        // and no left "set up proxy >" hint duplicated beside the Edit capsule
+        if (actionBar != null) {
+            actionBar.setHideProxySetupSubtitle(enabled);
+        }
+        if (searchItem != null) {
+            // the dialogs search runs through the "Search Chats" pill (fragmentSearchField),
+            // the header magnifier is purely decorative chrome — keep it away from the capsules
+            searchItem.setVisibility(enabled ? View.GONE : View.VISIBLE);
+        }
+        if (optionsItem != null) {
+            optionsItem.setVisibility(enabled ? View.GONE : View.VISIBLE);
         }
         if (fragmentView != null) {
             fragmentView.invalidate();

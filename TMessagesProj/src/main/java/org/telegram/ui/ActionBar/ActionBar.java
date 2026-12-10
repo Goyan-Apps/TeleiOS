@@ -413,6 +413,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 actionBarMenuOnItemClick.onItemClick(-1);
             }
         });
+        // Tele iOS — if the fixed header was configured before the back button existed
+        applyIosBackButtonDrawable();
         backButtonImageView.setContentDescription(LocaleController.getString(R.string.AccDescrGoBack));
     }
 
@@ -1625,9 +1627,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             if (backUnreadCount > 0 && NekoConfig.unreadBadgeOnBackButton.Bool()) {
                 backExtra = backUnreadBadgeWidth + dp(10);
             }
-            iosCapsuleLeft = dp(46) + dp(6) * 2 + backExtra + dp(6);
-            iosCapsuleWidth = Math.max(dp(60), Math.min((int) (width * 0.40f),
-                width - iosCapsuleLeft - dp(46) - dp(18)));
+            int leftReserve = dp(46) + dp(6) * 2 + backExtra + dp(6);
+            int rightReserve = dp(46) + dp(18);
+            iosCapsuleWidth = Math.max(dp(60), Math.min((int) (width * 0.40f), width - leftReserve - rightReserve));
+            // the name/status capsule is EXACTLY centered on the screen (reference: 720px
+            // screenshots show the pill spanning 215..504px of 720 — dead center)
+            iosCapsuleLeft = (width - iosCapsuleWidth) / 2;
             chatAvatarContainer.iosCapsuleWidth = iosCapsuleWidth;
         } else {
             iosCapsuleLeft = 0;
@@ -1933,7 +1938,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
         if (additionalSubTitleOverlayContainer != null) {
             final CharSequence textToSet;
-            if (titleId == R.string.ConnectingToProxyWithDots) {
+            if (titleId == R.string.ConnectingToProxyWithDots && !hideProxySetupSubtitle) {
                 textToSet = AndroidUtilities.replaceArrows(getString(R.string.TitleSetupProxy), true, dp(8f / 3f), dp(2));
             } else {
                 textToSet = null;
@@ -2596,10 +2601,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final int b = t + s + p * 2;
 
         if (glassDrawable != null && !glassOnlyBack && drawGlassTitle && iosHeaderLayout && chatAvatarContainer != null) {
-            // Tele iOS — the fixed 40%-width name/status capsule between the back
-            // capsule and the avatar: fully rounded, same glass as the chat pills
+            // Tele iOS — the centered name/status capsule: fully rounded, same glass as
+            // the back pill (width was clamped against the side reserves in onMeasure)
             int left = iosCapsuleLeft;
-            int right = Math.min(left + iosCapsuleWidth, getWidth() - dp(46 + 12));
+            int right = left + iosCapsuleWidth;
             glassDrawable.setBounds(left, t, right, b);
             if (!doNotDrawCenterGlass) {
                 glassDrawable.draw(canvas);
@@ -2771,6 +2776,24 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
      * right edge — no other header icons.
      */
     private boolean iosHeaderLayout;
+    private boolean iosBackDrawableApplied;
+
+    /**
+     * Tele iOS main screen — the floating capsules own the header row, so the left
+     * "set up proxy >" hint (and every duplicate of the centered connection state)
+     * must not be drawn under the Edit capsule.
+     */
+    public boolean hideProxySetupSubtitle;
+
+    public void setHideProxySetupSubtitle(boolean hide) {
+        if (hideProxySetupSubtitle == hide) {
+            return;
+        }
+        hideProxySetupSubtitle = hide;
+        if (hide && additionalSubTitleOverlayContainer != null) {
+            additionalSubTitleOverlayContainer.setText(null, true);
+        }
+    }
     private int backUnreadCount;
     private StaticLayout backUnreadLayout;
     private int backUnreadBadgeWidth;
@@ -2798,8 +2821,22 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             if (menu != null && enabled) {
                 menu.setVisibility(GONE);
             }
+            // Tele iOS — plain tail-less chevron instead of the tailed arrow
+            applyIosBackButtonDrawable();
             requestLayout();
             invalidate();
+        }
+    }
+
+    /** Tele iOS — the back button is a simple chevron (no tail) while the fixed header is active. */
+    private void applyIosBackButtonDrawable() {
+        if (backButtonImageView == null || iosHeaderLayout == iosBackDrawableApplied) {
+            return;
+        }
+        iosBackDrawableApplied = iosHeaderLayout;
+        backButtonImageView.setImageResource(iosHeaderLayout ? R.drawable.ios_back_chevron : R.drawable.ic_ab_back);
+        if (iosHeaderLayout) {
+            backButtonImageView.setPadding(dp(1), 0, 0, 0);
         }
     }
 

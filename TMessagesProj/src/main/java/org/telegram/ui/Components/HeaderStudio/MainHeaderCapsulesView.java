@@ -15,6 +15,7 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewOutlineProvider;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -64,6 +65,10 @@ public class MainHeaderCapsulesView extends FrameLayout implements MainHeaderCon
     private Delegate delegate;
     private final RectF touchRect = new RectF();
     private final RectF shadowRect = new RectF();
+    // the top inset used by the last layout — when the real one arrives (cold start:
+    // the first layout can run while AndroidUtilities.statusBarHeight is still 0 and
+    // the capsules would fly to the very top), re-layout immediately
+    private int usedTopInset = -1;
 
     /** Simulated status bar height for the customizer preview strip (real one on the main screen). */
     public int previewStatusBarHeight;
@@ -262,6 +267,19 @@ public class MainHeaderCapsulesView extends FrameLayout implements MainHeaderCon
             trailingCapsule.layout(trailFixed, trailTop, trailFixed + trailW, trailTop + trailH);
             trailingCapsule.updateOutline();
         }
+        usedTopInset = topInset();
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (!previewMode) {
+            post(() -> {
+                if (isAttachedToWindow() && AndroidUtilities.statusBarHeight != usedTopInset) {
+                    requestLayout();
+                }
+            });
+        }
     }
 
     // =============================================================================================
@@ -307,6 +325,22 @@ public class MainHeaderCapsulesView extends FrameLayout implements MainHeaderCon
 
     @Override
     protected void dispatchDraw(Canvas canvas) {
+        // Tele iOS — cold-start self-heal: if the layout ran while the real status bar
+        // inset was still unknown (0), re-layout as soon as it is known so the capsules
+        // never stay parked at the very top of the screen
+        if (!previewMode && isAttachedToWindow()) {
+            int inset = AndroidUtilities.statusBarHeight;
+            int wantedHeight = inset + MainHeaderConfig.headerAreaHeightPx();
+            if (inset != usedTopInset || (getLayoutParams() != null && getLayoutParams().height != wantedHeight)) {
+                usedTopInset = inset;
+                ViewGroup.LayoutParams lp = getLayoutParams();
+                if (lp != null && lp.height != wantedHeight) {
+                    lp.height = wantedHeight;
+                    setLayoutParams(lp);
+                }
+                requestLayout();
+            }
+        }
         // soft drop shadows behind each capsule (intensity configurable, 0 = off)
         if (leadingCapsule.getVisibility() == VISIBLE) {
             drawCapsuleShadow(canvas, leadingCapsule, MainHeaderConfig.K_L_SHADOW);

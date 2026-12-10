@@ -961,7 +961,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
 
         int avatarLeft = 1 + leftPadding;
         if (isCentered()) {
-            avatarLeft = getWidth() - leftPadding - avatarImageView.getMeasuredWidth() - 1;
+            // Tele iOS — the avatar sits alone at the right edge, 6dp from the screen edge
+            avatarLeft = getWidth() - leftPadding - avatarImageView.getMeasuredWidth() - dp(iosHeaderMode ? 6 : 1);
         }
         avatarImageView.layout(avatarLeft, 1 + viewTop, avatarLeft + avatarImageView.getMeasuredWidth(), 1 + viewTop + avatarImageView.getMeasuredHeight());
 

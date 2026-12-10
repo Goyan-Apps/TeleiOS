@@ -4699,7 +4699,15 @@ public class ChatActivity extends BaseFragment implements
             });
             getConnectionsManager().bindRequestToGuid(req, classGuid);
         } else {
-            actionBar.addView(avatarContainer, 0, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT, !inPreviewMode ? 52 : 0, 0, 52, 0));
+            // Tele iOS fixed chat header: in the normal chat modes the container spans
+            // the full action bar width so its internal layout can put the title in the
+            // screen-centered capsule and the avatar at the right edge; all other modes
+            // keep the classic left-hugging layout
+            boolean iosHeaderSpan = chatMode == 0 || chatMode == MODE_SUGGESTIONS;
+            actionBar.addView(avatarContainer, 0, LayoutHelper.createFrame(
+                iosHeaderSpan ? LayoutHelper.MATCH_PARENT : LayoutHelper.WRAP_CONTENT,
+                LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT,
+                iosHeaderSpan || inPreviewMode ? 0 : 52, 0, iosHeaderSpan ? 0 : 52, 0));
             actionBar.createMenu().bringToFront();
             if (chatMode == 0 || chatMode == MODE_SUGGESTIONS) {
                 // Tele iOS fixed chat header: back capsule (+ unread badge), the
