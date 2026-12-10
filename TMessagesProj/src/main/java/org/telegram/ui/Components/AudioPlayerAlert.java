@@ -323,35 +323,34 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         final Theme.ResourcesProvider originalPlayerProvider = resourcesProvider;
         Theme.ResourcesProvider glassProvider = new Theme.ResourcesProvider() {
             @Override
-            public Integer getColor(int key) {
-                switch (key) {
-                    case Theme.key_player_actionBarTitle:
-                        return 0xFFFFFFFF;
-                    case Theme.key_player_actionBarSubtitle:
-                        return 0xB3FFFFFF;
-                    case Theme.key_player_time:
-                        return 0x8CFFFFFF;
-                    case Theme.key_player_button:
-                        return 0xFFFFFFFF;
-                    case Theme.key_player_buttonActive:
-                        return 0xFF8AB4F8;
-                    case Theme.key_player_progress:
-                        return 0xFFFFFFFF;
-                    case Theme.key_player_progressBackground:
-                        return 0x4DFFFFFF;
-                    case Theme.key_listSelector:
-                        return 0x24FFFFFF;
-                    case Theme.key_dialogBackground:
-                        return 0xFF101623;
-                    case Theme.key_sheet_scrollUp:
-                        return 0x59FFFFFF;
-                    case Theme.key_dialogEmptyText:
-                        return 0x8CFFFFFF;
-                    case Theme.key_windowBackgroundGray:
-                        return 0xFF0C111C;
-                    default:
-                        return null;
+            public int getColor(int key) {
+                // theme keys are not compile-time constants — use an if-chain
+                if (key == Theme.key_player_actionBarTitle) {
+                    return 0xFFFFFFFF;
+                } else if (key == Theme.key_player_actionBarSubtitle) {
+                    return 0xB3FFFFFF;
+                } else if (key == Theme.key_player_time) {
+                    return 0x8CFFFFFF;
+                } else if (key == Theme.key_player_button) {
+                    return 0xFFFFFFFF;
+                } else if (key == Theme.key_player_buttonActive) {
+                    return 0xFF8AB4F8;
+                } else if (key == Theme.key_player_progress) {
+                    return 0xFFFFFFFF;
+                } else if (key == Theme.key_player_progressBackground) {
+                    return 0x4DFFFFFF;
+                } else if (key == Theme.key_listSelector) {
+                    return 0x24FFFFFF;
+                } else if (key == Theme.key_dialogBackground) {
+                    return 0xFF101623;
+                } else if (key == Theme.key_sheet_scrollUp) {
+                    return 0x59FFFFFF;
+                } else if (key == Theme.key_dialogEmptyText) {
+                    return 0x8CFFFFFF;
+                } else if (key == Theme.key_windowBackgroundGray) {
+                    return 0xFF0C111C;
                 }
+                return originalPlayerProvider != null ? originalPlayerProvider.getColor(key) : Theme.getDefaultColor(key);
             }
         };
         resourcesProvider = glassProvider;
