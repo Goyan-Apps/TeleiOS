@@ -2791,7 +2791,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             backUnreadLayout = null;
             backUnreadBadgeWidth = 0;
         }
-        if (backButtonImageView != null && NekoConfig.unreadBadgeOnBackButton.Bool()) {
+        if (backButtonImageView != null && NekoConfig.unreadBadgeOnBackButton.Bool() && !iosHeaderLayout) {
+            // in the fixed iOS header the badge is drawn by the ActionBar itself,
+            // inside the widened back capsule — the legacy overlay would duplicate it
             backButtonImageView.setUnread(count);
         }
         invalidate();
