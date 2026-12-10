@@ -1287,7 +1287,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 subtitleTextView.setVisibility(VISIBLE);
             }
         }
-        if (menu != null) {
+        if (menu != null && !iosHeaderLayout) {
             menu.setVisibility(VISIBLE);
         }
         if (backButtonImageView != null) {
@@ -1390,6 +1390,13 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     public void onSearchFieldVisibilityChanged(boolean visible) {
         isSearchFieldVisible = visible;
+        // Tele iOS fixed chat header — the search input lives inside the menu view:
+        // show the menu while searching, hide it again when the search collapses
+        if (iosHeaderLayout) {
+            if (menu != null) {
+                menu.setVisibility(visible ? VISIBLE : GONE);
+            }
+        }
         checkMenuItemsWidth();
         if (searchVisibleAnimator != null) {
             searchVisibleAnimator.cancel();
@@ -2768,6 +2775,22 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     private StaticLayout backUnreadLayout;
     private int backUnreadBadgeWidth;
     private int iosCapsuleLeft, iosCapsuleWidth;
+
+    /** Tele iOS fixed chat header is active (back capsule + 40% name capsule + right avatar). */
+    public boolean isIosHeaderLayout() {
+        return iosHeaderLayout;
+    }
+
+    /**
+     * Tele iOS fixed chat header — keeps the default header icons hidden while the
+     * fixed layout is active, unless the search field is currently visible (the
+     * search input lives inside the menu view and must stay reachable).
+     */
+    private void applyIosHeaderMenuVisibility() {
+        if (menu != null && iosHeaderLayout && !isSearchFieldVisible) {
+            menu.setVisibility(GONE);
+        }
+    }
 
     public void setIosHeaderLayout(boolean enabled) {
         if (iosHeaderLayout != enabled) {

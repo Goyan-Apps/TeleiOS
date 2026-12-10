@@ -276,6 +276,8 @@ import org.telegram.ui.community.CommunityUtils;
 import org.telegram.ui.community.cells.CommunityRequestsCell;
 import org.telegram.utils.glass.GlassEngine;
 import org.telegram.utils.glass.positions.GlassPositionsMerger;
+import org.telegram.messenger.mainheader.MainHeaderConfig;
+import org.telegram.ui.Components.HeaderStudio.MainHeaderCapsulesView;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -536,6 +538,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private FragmentFloatingButton floatingButton3;
     private FragmentFloatingButton floatingButtonStories;
     public HeaderCenterStatusView headerCenterStatusView;
+    // Tele iOS — main chat list header: two floating liquid glass capsules (Edit |
+    // Stories + New Chat) over the dialogs list, configured by Main Header Customizer
+    public MainHeaderCapsulesView mainHeaderCapsulesView;
+    private MainHeaderConfig.Listener mainHeaderStateListener;
     private ButtonWithCounterView addChatsToCommunityButton;
     private ChatActivityFadeView communityBottomFadeView;
     private ChatAvatarContainer avatarContainer;
@@ -1059,14 +1065,20 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
                 blurBounds.set(0, top, getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
                 if (searchAnimationProgress < 0) {
-                    drawBlurRect(canvas, 0, blurBounds, searchAnimationProgress == 1f ? actionBarSearchPaint : actionBarDefaultPaint, true);
+                    // Tele iOS main header — the main bar background is fully transparent
+                    // while the floating capsules own the header row
+                    if (!mainHeaderTransparent()) {
+                        drawBlurRect(canvas, 0, blurBounds, searchAnimationProgress == 1f ? actionBarSearchPaint : actionBarDefaultPaint, true);
+                    }
                 }
                 if (searchAnimationProgress > 0 && searchAnimationProgress < 1f) {
                     actionBarSearchPaint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
                     if (searchIsShowed || !searchWasFullyShowed) {
                     } else {
                         blurBounds.set(0, top, getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
-                        drawBlurRect(canvas, 0, blurBounds, actionBarSearchPaint, true);
+                        if (!mainHeaderTransparent()) {
+                            drawBlurRect(canvas, 0, blurBounds, actionBarSearchPaint, true);
+                        }
                     }
                     if (fragmentSearchField != null) {
                         fragmentSearchField.setTranslationY(top + actionBarHeight - (actionBar.getHeight() + (filterTabsView != null ? filterTabsView.getMeasuredHeight() : 0)) + getSearchFieldAdditionOffset());
@@ -1079,7 +1091,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     drawBlurRect(canvas, 0, blurBounds, actionBarSearchPaint, true);
                 } else {
                     blurBounds.set(0, Math.max(0, top), getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
-                    drawBlurRect(canvas, 0, blurBounds, actionBarDefaultPaint, true);
+                    // Tele iOS main header — no colored/semi-transparent rectangle behind
+                    // the floating capsules: the dialogs list shows through the glass
+                    if (!mainHeaderTransparent()) {
+                        drawBlurRect(canvas, 0, blurBounds, actionBarDefaultPaint, true);
+                    }
                 }
             }
             tabsYOffset = 0;
@@ -3105,6 +3121,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
+        if (mainHeaderStateListener != null) {
+            MainHeaderConfig.get().removeListener(mainHeaderStateListener);
+            mainHeaderStateListener = null;
+        }
+        if (mainHeaderCapsulesView != null) {
+            mainHeaderCapsulesView.release();
+        }
         if (observersGroup != null) {
             observersGroup.removeAllObservers();
             observersGroup = null;
@@ -5486,6 +5509,36 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             contentView.addView(fragmentSearchField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP, 7, -2, 7, 0));
         }
 
+        // Tele iOS main header — two independent floating liquid glass capsules:
+        // Edit (leading) and Stories + New Chat (trailing). Created for the main
+        // screen only; visibility follows the Main Header Customizer state live.
+        if (!onlySelect && initialDialogsType == DIALOGS_TYPE_DEFAULT && !isArchive()) {
+            mainHeaderCapsulesView = new MainHeaderCapsulesView(context, iBlur3FactoryLiquidGlass, getResourceProvider(), false);
+            mainHeaderCapsulesView.setDelegate(new MainHeaderCapsulesView.Delegate() {
+                @Override
+                public void onEditClicked() {
+                    presentFragment(new FiltersSetupActivity());
+                }
+
+                @Override
+                public void onStoriesClicked() {
+                    openStoriesRecorder();
+                }
+
+                @Override
+                public void onNewChatClicked() {
+                    if (MessagesController.getInstance(currentAccount).isFrozen()) {
+                        AccountFrozenAlert.show(currentAccount);
+                        return;
+                    }
+                    openWriteContacts();
+                }
+            });
+            contentView.addView(mainHeaderCapsulesView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, AndroidUtilities.statusBarHeight + MainHeaderConfig.headerAreaHeightPx(), Gravity.TOP));
+            mainHeaderStateListener = () -> applyMainHeaderState();
+            MainHeaderConfig.get().addListener(mainHeaderStateListener);
+        }
+
 
         undoViewIndex = contentView.getChildCount();
         undoView[0] = null;
@@ -5795,6 +5848,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         glassEngine.setGlassInvalidationListener(this::invalidateBlurCaptures);
         glassEngine.setPositionsMerger(new GlassPositionsMerger(Float.POSITIVE_INFINITY, dp(48)));
+
+        // Tele iOS main header — apply the persisted customizer state (or stay default)
+        applyMainHeaderState();
 
         ViewCompat.setOnApplyWindowInsetsListener(fragmentView, this::onApplyWindowInsets);
         return fragmentView;
@@ -9064,7 +9120,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void updateFloatingButtonVisibility(boolean animated) {
-        final boolean isVisible = !(onlySelect && initialDialogsType != 10 || folderId != 0 || communityId != 0 || inPreviewMode || (searching && !onlySelect) || floatingButtonHidden);
+        final boolean isVisible = !(onlySelect && initialDialogsType != 10 || folderId != 0 || communityId != 0 || inPreviewMode || (searching && !onlySelect) || floatingButtonHidden)
+            && !isMainHeaderCapsulesActive();
 
         if (floatingButton3 != null) {
             floatingButton3.setButtonVisible(isVisible, animated);
@@ -9073,6 +9130,52 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             floatingButtonStories.setButtonVisible(isVisible && !NaConfig.INSTANCE.getDisableStories().Bool(), animated);
         }
     }
+
+    // =============================================================================================
+    // Tele iOS — main chat list header (floating liquid glass capsules)
+    // =============================================================================================
+
+    /** The floating capsules replace the default header chrome (center title + FABs) on the main screen. */
+    private boolean isMainHeaderCapsulesActive() {
+        return mainHeaderCapsulesView != null
+            && mainHeaderCapsulesView.getVisibility() == View.VISIBLE
+            && !isArchive()
+            && initialDialogsType == DIALOGS_TYPE_DEFAULT
+            && !onlySelect;
+    }
+
+    /** True while the fixed floating capsules own the header row and the main bar must be fully transparent. */
+    private boolean mainHeaderTransparent() {
+        return isMainHeaderCapsulesActive() && !searching && !actionBar.isActionModeShowed();
+    }
+
+    private void applyMainHeaderState() {
+        boolean enabled = !onlySelect
+            && initialDialogsType == DIALOGS_TYPE_DEFAULT
+            && !isArchive()
+            && MainHeaderConfig.featureEnabled();
+        if (mainHeaderCapsulesView != null) {
+            mainHeaderCapsulesView.setVisibility(enabled ? View.VISIBLE : View.GONE);
+            if (enabled) {
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) mainHeaderCapsulesView.getLayoutParams();
+                int height = AndroidUtilities.statusBarHeight + MainHeaderConfig.headerAreaHeightPx();
+                if (lp.height != height) {
+                    lp.height = height;
+                    mainHeaderCapsulesView.setLayoutParams(lp);
+                }
+                mainHeaderCapsulesView.applyConfig();
+            }
+        }
+        if (headerCenterStatusView != null) {
+            // the custom header has no central title — hide the ⭐ Chats status view while active
+            headerCenterStatusView.setVisibility(enabled ? View.GONE : View.VISIBLE);
+        }
+        if (fragmentView != null) {
+            fragmentView.invalidate();
+        }
+        updateFloatingButtonVisibility(false);
+    }
+
 
     private void updateFloatingButtonOffset() {
         final float top = -navigationBarHeight - additionFloatingButtonOffset - additionalFloatingTranslation;

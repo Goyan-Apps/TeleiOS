@@ -679,7 +679,7 @@ public class ChatActivity extends BaseFragment implements
 
     private HintView2 timeHint;
     private HintView2 savedMessagesHint;
-	private HintView2 savedMessagesSearchHint;
+        private HintView2 savedMessagesSearchHint;
     private HintView2 savedMessagesTagHint;
     private HintView2 groupEmojiPackHint;
     private HintView2 botMessageHint;
@@ -4704,7 +4704,12 @@ public class ChatActivity extends BaseFragment implements
             if (chatMode == 0 || chatMode == MODE_SUGGESTIONS) {
                 // Tele iOS fixed chat header: back capsule (+ unread badge), the
                 // 40%-width name/status capsule and the avatar alone at the right
-                // edge — every other header icon is removed
+                // edge — every other header icon is removed.
+                // The ActionBar must know this exact container instance, otherwise
+                // every iosHeaderLayout measurement/layout/glass path stays inert
+                // (chatAvatarContainer == null) and the default header is drawn.
+                actionBar.setChatAvatarContainer(avatarContainer);
+                avatarContainer.setActionBar(actionBar);
                 avatarContainer.setIosHeaderMode(true);
                 actionBar.setIosHeaderLayout(true);
                 actionBar.doNotDrawGlassMenu = true;
@@ -5082,7 +5087,10 @@ public class ChatActivity extends BaseFragment implements
             closeTopicItem = headerItem.lazilyAddSubItem(topic_close, R.drawable.msg_topic_close, LocaleController.getString(R.string.CloseTopic));
             closeTopicItem.setVisibility(currentChat != null && ChatObject.canManageTopic(currentAccount, currentChat, forumTopic) && forumTopic != null && !forumTopic.closed ? View.VISIBLE : View.GONE);
         }
-        menu.setVisibility(inMenuMode ? View.GONE : View.VISIBLE);
+        // Tele iOS fixed chat header — the header menu (call / video / search /
+        // ellipsis) must stay hidden while the fixed layout is active, otherwise
+        // this restore re-shows the default icons over the capsules
+        menu.setVisibility(inMenuMode || actionBar.isIosHeaderLayout() ? View.GONE : View.VISIBLE);
 
         updateTitle(false);
         avatarContainer.updateOnlineCount();
@@ -9583,14 +9591,14 @@ public class ChatActivity extends BaseFragment implements
                 savedMessagesHint.setJoint(0.5f, 0);
             }
             savedMessagesHint.setCloseButton(true);
-			savedMessagesHint.setOnHiddenListener(() -> {
+                        savedMessagesHint.setOnHiddenListener(() -> {
                 if (searchContainer == null || searchContainer.getVisibility() != View.VISIBLE) {
                     if (savedMessagesSearchHint != null) {
                         savedMessagesSearchHint.show();
                     }
                 }
-			});
-			savedMessagesHint.setDuration(-1);
+                        });
+                        savedMessagesHint.setDuration(-1);
             savedMessagesHint.setPadding(dp(8), 0, dp(8), 0);
             savedMessagesHint.setGlass(glassBackgroundDrawableFactory);
             contentView.addView(savedMessagesHint, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 120, Gravity.TOP | Gravity.FILL_HORIZONTAL, 0, -8, 0, 0));
@@ -9604,9 +9612,9 @@ public class ChatActivity extends BaseFragment implements
                     .setCloseButton(true)
                     .setJointPx(1, -dp(56))
                     .setRounding(8);
-			savedMessagesSearchHint.setText(LocaleController.getString(R.string.SavedTagSearchTooltipHint));
+                        savedMessagesSearchHint.setText(LocaleController.getString(R.string.SavedTagSearchTooltipHint));
             savedMessagesSearchHint.setGlass(glassBackgroundDrawableFactory);
-			contentView.addView(savedMessagesSearchHint, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 120, Gravity.TOP | Gravity.FILL_HORIZONTAL, 16, -8, 16, 0));
+                        contentView.addView(savedMessagesSearchHint, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 120, Gravity.TOP | Gravity.FILL_HORIZONTAL, 16, -8, 16, 0));
 
             if (getUserConfig().isPremium()) {
                 savedMessagesTagHint = new HintView2(context, HintView2.DIRECTION_BOTTOM)
@@ -42064,7 +42072,7 @@ public class ChatActivity extends BaseFragment implements
             searchingChatMessages = null;
             searchingHashtag = null;
             clearFromIdSearchState();
-			searchItem.setSearchFieldHint(isSupportedTags() ? LocaleController.getString(R.string.SavedTagSearchHint) : LocaleController.getString(R.string.Search));
+                        searchItem.setSearchFieldHint(isSupportedTags() ? LocaleController.getString(R.string.SavedTagSearchHint) : LocaleController.getString(R.string.Search));
             searchItem.setSearchFieldCaption(null);
             animatorSearchFieldVisibility.setValue(false, true);
             animatorSearchHashtagHistoryVisibility.setValue(false, true);
@@ -42328,7 +42336,7 @@ public class ChatActivity extends BaseFragment implements
                     searchingForUser = false;
                     searchItem.setSearchFieldText("", true);
                 }
-				searchItem.setSearchFieldHint(isSupportedTags() ? LocaleController.getString(R.string.SavedTagSearchHint) : LocaleController.getString(R.string.Search));
+                                searchItem.setSearchFieldHint(isSupportedTags() ? LocaleController.getString(R.string.SavedTagSearchHint) : LocaleController.getString(R.string.Search));
                 searchCalendarButton.setVisibility(View.VISIBLE);
                 if (searchUserButton != null) {
                     searchUserButton.setVisibility(View.VISIBLE);
@@ -42359,9 +42367,9 @@ public class ChatActivity extends BaseFragment implements
         return searchItemListener;
     }
 
-	private boolean isSupportedTags() {
-		return getUserConfig().getClientUserId() == getDialogId() && !getMessagesController().getSavedMessagesController().unsupported && getUserConfig().isPremium();
-	}
+        private boolean isSupportedTags() {
+                return getUserConfig().getClientUserId() == getDialogId() && !getMessagesController().getSavedMessagesController().unsupported && getUserConfig().isPremium();
+        }
 
     private ChatMessageCellDelegate chatMessageCellDelegate;
     private ChatMessageCellDelegate getChatMessageCellDelegate() {
@@ -46048,7 +46056,7 @@ public class ChatActivity extends BaseFragment implements
     public void setInMenuMode(boolean value) {
         super.setInMenuMode(value);
         if (actionBar != null) {
-            actionBar.createMenu().setVisibility(inMenuMode ? View.GONE : View.VISIBLE);
+            actionBar.createMenu().setVisibility(inMenuMode || actionBar.isIosHeaderLayout() ? View.GONE : View.VISIBLE);
         }
     }
 

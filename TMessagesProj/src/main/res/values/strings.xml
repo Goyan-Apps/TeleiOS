@@ -11747,4 +11747,47 @@
     <string name="SBC_StateUpdating">Updating</string>
     <string name="SBC_StateNoNetwork">No network</string>
     <string name="SBC_StateChats">Chats</string>
+
+    <!-- Tele iOS — Main Header Customizer (floating main screen header capsules) -->
+    <string name="MH_CustomizerTitle">Main Header Customizer</string>
+    <string name="MH_SectionGeneral">General</string>
+    <string name="MH_EnableHeader">Enable Main Header Capsules</string>
+    <string name="MH_HeaderHeight">Header Area Height</string>
+    <string name="MH_OffsetV">Vertical Offset from Status Bar</string>
+    <string name="MH_EdgeInset">Distance from Screen Edges</string>
+    <string name="MH_Gap">Minimum Gap Between Capsules</string>
+    <string name="MH_HeaderBg">Main Header Background Opacity</string>
+    <string name="MH_SectionEdit">Edit Capsule (Left)</string>
+    <string name="MH_SectionRight">Stories &amp; New Chat Capsule (Right)</string>
+    <string name="MH_SectionActions">Actions</string>
+    <string name="MH_EnableCapsule">Enable Capsule</string>
+    <string name="MH_Text">Button Text</string>
+    <string name="MH_TextSize">Text Size</string>
+    <string name="MH_Width">Width</string>
+    <string name="MH_Height">Height</string>
+    <string name="MH_XOffset">Horizontal Offset (from edge)</string>
+    <string name="MH_YOffset">Vertical Offset</string>
+    <string name="MH_Padding">Internal Padding</string>
+    <string name="MH_Radius">Corner Radius</string>
+    <string name="MH_BgOpacity">Background Opacity</string>
+    <string name="MH_Blur">Blur Strength</string>
+    <string name="MH_TintLight">Glass Tint — Light Theme</string>
+    <string name="MH_TintDark">Glass Tint — Dark Theme</string>
+    <string name="MH_BorderOpacity">Border Opacity</string>
+    <string name="MH_BorderWidth">Border Width</string>
+    <string name="MH_Shadow">Shadow Intensity</string>
+    <string name="MH_Highlight">Highlight Intensity</string>
+    <string name="MH_TouchArea">Extra Touch Area</string>
+    <string name="MH_StoryIconSize">Stories Icon Size</string>
+    <string name="MH_ChatIconSize">New Chat Icon Size</string>
+    <string name="MH_IconSpacing">Icon Spacing</string>
+    <string name="MH_ResetDefaults">Reset to iOS Defaults</string>
+    <string name="MH_ResetAll">Reset All Settings</string>
+    <string name="MH_ResetAllConfirm">Reset all Main Header settings to their defaults?</string>
+    <string name="MH_Saved">Configuration saved</string>
+    <string name="MH_LivePreviewInfo">Live preview — every change applies immediately to the real header and is saved automatically.</string>
+    <string name="MH_HeightAuto">Auto</string>
+    <string name="MH_WidthWrap">Wrap content</string>
+    <string name="MH_EditTextHint">Leave empty for the default “Edit”</string>
+    <string name="MH_Stories">Stories</string>
 </resources>
