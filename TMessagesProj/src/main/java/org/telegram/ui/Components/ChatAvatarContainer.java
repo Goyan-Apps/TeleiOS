@@ -583,8 +583,51 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             && y >= ay && y <= ay + avatarImageView.getHeight();
     }
 
+    /**
+     * Tele iOS fixed chat header: avatar at the right edge, title + status living
+     * inside the separate 40%-width glass capsule drawn by the ActionBar. All texts
+     * stay owned by this container (typing updates etc. keep working) — only the
+     * geometry changes.
+     */
+    private boolean iosHeaderMode;
+    public int iosCapsuleWidth;   // width of the name capsule in px (set by ActionBar)
+    public int iosCapsuleStart;   // container-relative left edge of the capsule (px, 0 = container left)
+
+    public void setIosHeaderMode(boolean enabled) {
+        if (iosHeaderMode == enabled) {
+            return;
+        }
+        iosHeaderMode = enabled;
+        if (titleTextView != null) {
+            titleTextView.setScrollNonFitText(enabled);
+            titleTextView.setRightDrawableOutside(false);
+            titleTextView.setGravity(enabled ? Gravity.CENTER_HORIZONTAL : Gravity.LEFT);
+        }
+        if (subtitleTextView != null) {
+            subtitleTextView.setGravity(enabled ? Gravity.CENTER_HORIZONTAL : Gravity.LEFT);
+        }
+        if (animatedSubtitleTextView != null) {
+            animatedSubtitleTextView.setGravity(enabled ? Gravity.CENTER_HORIZONTAL : Gravity.LEFT);
+        }
+        // the extra accessory icons must not fight with the three header sections
+        if (timeItem != null) {
+            timeItem.setVisibility(enabled ? GONE : VISIBLE);
+        }
+        if (communityItem != null) {
+            communityItem.setVisibility(enabled ? GONE : VISIBLE);
+        }
+        if (starBgItem != null) {
+            starBgItem.setVisibility(enabled ? GONE : VISIBLE);
+        }
+        if (starFgItem != null) {
+            starFgItem.setVisibility(enabled ? GONE : VISIBLE);
+        }
+        requestLayout();
+        invalidate();
+    }
+
     protected boolean isCentered() {
-        return false;
+        return iosHeaderMode;
     }
 
     protected boolean isPreviewMode() {
@@ -804,11 +847,19 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         final int width = MeasureSpec.getSize(widthMeasureSpec);
         final int availableWidth = width - dp(((avatarImageView.getVisibility() == VISIBLE || isCentered()) ? 54 : 0) + 16);
         avatarImageView.measure(MeasureSpec.makeMeasureSpec(dp(avatarSizeInDp) - 2, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(avatarSizeInDp) - 2, MeasureSpec.EXACTLY));
-        titleTextView.measure(MeasureSpec.makeMeasureSpec(availableWidth - padding, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(24 + 8), MeasureSpec.AT_MOST));
+        // Tele iOS — the texts live inside the fixed 40% name capsule: fixed width so
+        // a fitted title is centered and an overlong title scrolls within the capsule
+        final int textCap;
+        if (iosHeaderMode && iosCapsuleWidth > 0) {
+            textCap = Math.max(dp(40), iosCapsuleWidth - dp(20));
+        } else {
+            textCap = availableWidth - padding;
+        }
+        titleTextView.measure(MeasureSpec.makeMeasureSpec(textCap, iosHeaderMode ? MeasureSpec.EXACTLY : MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(24 + 8), MeasureSpec.AT_MOST));
         if (subtitleTextView != null) {
-            subtitleTextView.measure(MeasureSpec.makeMeasureSpec(availableWidth - padding, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(20), MeasureSpec.AT_MOST));
+            subtitleTextView.measure(MeasureSpec.makeMeasureSpec(textCap, iosHeaderMode ? MeasureSpec.EXACTLY : MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(20), MeasureSpec.AT_MOST));
         } else if (animatedSubtitleTextView != null) {
-            animatedSubtitleTextView.measure(MeasureSpec.makeMeasureSpec(availableWidth - padding, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(20), MeasureSpec.AT_MOST));
+            animatedSubtitleTextView.measure(MeasureSpec.makeMeasureSpec(textCap, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(20), MeasureSpec.AT_MOST));
         }
         if (communityItem != null) {
             communityItem.measure(MeasureSpec.makeMeasureSpec(dp(14), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(14), MeasureSpec.EXACTLY));
@@ -914,7 +965,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         }
         avatarImageView.layout(avatarLeft, 1 + viewTop, avatarLeft + avatarImageView.getMeasuredWidth(), 1 + viewTop + avatarImageView.getMeasuredHeight());
 
-        int l = leftPadding + (avatarImageView.getVisibility() == VISIBLE && !isCentered() ? dp(glassMode ? 49.66f : 55) : (isCentered() ? 0 : dp(glassMode ? 13 : 1))) + (isCentered() ? 0 : rightAvatarPadding);
+        int l = leftPadding + (avatarImageView.getVisibility() == VISIBLE && !isCentered() ? dp(glassMode ? 49.66f : 55) : (isCentered() ? iosCapsuleStart + dp(10) : dp(glassMode ? 13 : 1))) + (isCentered() ? 0 : rightAvatarPadding);
         if (isPreviewMode() && isCentered()) {
             l += dp(AndroidUtilities.isTablet() ? 80 : 72) / 2;
         } else if (isCentered()) {

@@ -4701,6 +4701,16 @@ public class ChatActivity extends BaseFragment implements
         } else {
             actionBar.addView(avatarContainer, 0, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT, !inPreviewMode ? 52 : 0, 0, 52, 0));
             actionBar.createMenu().bringToFront();
+            if (chatMode == 0 || chatMode == MODE_SUGGESTIONS) {
+                // Tele iOS fixed chat header: back capsule (+ unread badge), the
+                // 40%-width name/status capsule and the avatar alone at the right
+                // edge — every other header icon is removed
+                avatarContainer.setIosHeaderMode(true);
+                actionBar.setIosHeaderLayout(true);
+                actionBar.doNotDrawGlassMenu = true;
+                actionBar.createMenu().setVisibility(View.GONE);
+                actionBar.unreadBadgeSetCount(getMessagesStorage().getMainUnreadCount());
+            }
         }
         actionBar.setOnActionModeFactorChangeListener(() -> {
             checkUi_avatarContainerVisibility();

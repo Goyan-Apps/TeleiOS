@@ -1612,6 +1612,21 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
         setMeasuredDimension(width, actionBarHeight + (occupyStatusBar ? AndroidUtilities.statusBarHeight : 0) + extraHeight);
 
+        // Tele iOS fixed chat header geometry (computed before children are measured)
+        if (iosHeaderLayout && chatAvatarContainer != null) {
+            int backExtra = 0;
+            if (backUnreadCount > 0 && NekoConfig.unreadBadgeOnBackButton.Bool()) {
+                backExtra = backUnreadBadgeWidth + dp(10);
+            }
+            iosCapsuleLeft = dp(46) + dp(6) * 2 + backExtra + dp(6);
+            iosCapsuleWidth = Math.max(dp(60), Math.min((int) (width * 0.40f),
+                width - iosCapsuleLeft - dp(46) - dp(18)));
+            chatAvatarContainer.iosCapsuleWidth = iosCapsuleWidth;
+        } else {
+            iosCapsuleLeft = 0;
+            iosCapsuleWidth = 0;
+        }
+
         int textLeft;
         if (backButtonImageView != null && backButtonImageView.getVisibility() != GONE) {
             backButtonImageView.measure(MeasureSpec.makeMeasureSpec(dp(54), MeasureSpec.EXACTLY), actionBarHeightSpec);
@@ -1721,6 +1736,15 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             if (child.getVisibility() == GONE || child == titleTextView[0] || child == titleTextView[1] || child == additionalSubTitleOverlayContainer || child == subtitleTextView || child == menu || child == backButtonImageView || child == additionalSubtitleTextView || child == avatarSearchImageView) {
                 continue;
             }
+            if (child == chatAvatarContainer && iosHeaderLayout) {
+                // Tele iOS — the container spans from the name capsule to the right
+                // edge; its internal layout puts the avatar at its right end, 6dp
+                // from the screen edge like the iPhone header
+                int span = Math.max(dp(60), getMeasuredWidth() - iosCapsuleLeft - dp(6));
+                child.measure(MeasureSpec.makeMeasureSpec(span, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.EXACTLY));
+                continue;
+            }
             measureChildWithMargins(child, widthMeasureSpec, 0, MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.EXACTLY), 0);
         }
     }
@@ -1820,6 +1844,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
             final int absoluteGravity = gravity & Gravity.HORIZONTAL_GRAVITY_MASK;
             final int verticalGravity = gravity & Gravity.VERTICAL_GRAVITY_MASK;
+
+            if (child == chatAvatarContainer && iosHeaderLayout) {
+                int childTop2 = lp.topMargin;
+                child.layout(iosCapsuleLeft, childTop2, iosCapsuleLeft + child.getMeasuredWidth(), childTop2 + child.getMeasuredHeight());
+                continue;
+            }
 
             switch (absoluteGravity & Gravity.HORIZONTAL_GRAVITY_MASK) {
                 case Gravity.CENTER_HORIZONTAL:
@@ -2558,7 +2588,16 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final int t = getHeight() - extraHeight - (getCurrentActionBarHeight() + s) / 2 - p;
         final int b = t + s + p * 2;
 
-        if (glassDrawable != null && !glassOnlyBack && drawGlassTitle) {
+        if (glassDrawable != null && !glassOnlyBack && drawGlassTitle && iosHeaderLayout && chatAvatarContainer != null) {
+            // Tele iOS — the fixed 40%-width name/status capsule between the back
+            // capsule and the avatar: fully rounded, same glass as the chat pills
+            int left = iosCapsuleLeft;
+            int right = Math.min(left + iosCapsuleWidth, getWidth() - dp(46 + 12));
+            glassDrawable.setBounds(left, t, right, b);
+            if (!doNotDrawCenterGlass) {
+                glassDrawable.draw(canvas);
+            }
+        } else if (glassDrawable != null && !glassOnlyBack && drawGlassTitle) {
             if (centerTitleAndGlass && titleTextView[0] != null && titleTextView[0].getVisibility() == View.VISIBLE) {
                 int titleWidth = (int) Math.ceil(titleTextView[0].getTextWidth()) + p * 2 + dp(48);
                 int titleLeft = (getWidth() - titleWidth) / 2 + Math.round(titleTextView[0].getTranslationX());
@@ -2597,10 +2636,36 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             }
         }
         if (glassDrawableBack != null && hasBackButton) {
-            glassDrawableBack.setBounds(0, t, s + p * 2, b);
+            // Tele iOS — the back capsule grows to host the unread badge next to the chevron
+            int backRight = s + p * 2;
+            if (iosHeaderLayout && backUnreadCount > 0 && NekoConfig.unreadBadgeOnBackButton.Bool()) {
+                backRight += backUnreadBadgeWidth + dp(10);
+            }
+            glassDrawableBack.setBounds(0, t, backRight, b);
             glassDrawableBack.draw(canvas);
+            if (iosHeaderLayout && backUnreadLayout != null && NekoConfig.unreadBadgeOnBackButton.Bool()) {
+                // unread pill inside the back capsule, right of the chevron
+                int badgeRight = backRight - dp(8);
+                int badgeLeft = badgeRight - backUnreadBadgeWidth;
+                int badgeH = dp(23);
+                int badgeTop = t + (b - t - badgeH) / 2;
+                Paint badgePaint = Theme.dialogs_countPaint;
+                rectTmp.set(badgeLeft, badgeTop, badgeRight, badgeTop + badgeH);
+                int savedBadgeColor = badgePaint.getColor();
+                int savedTextColor = Theme.dialogs_countTextPaint.getColor();
+                boolean dark = Theme.isCurrentThemeDark();
+                badgePaint.setColor(dark ? 0xF2FFFFFF : 0xE6202020);
+                canvas.drawRoundRect(rectTmp, badgeH / 2f, badgeH / 2f, badgePaint);
+                Theme.dialogs_countTextPaint.setColor(dark ? 0xFF1C1C1E : 0xFFFFFFFF);
+                canvas.save();
+                canvas.translate(badgeLeft, badgeTop + (badgeH - backUnreadLayout.getHeight()) / 2f);
+                backUnreadLayout.draw(canvas);
+                canvas.restore();
+                badgePaint.setColor(savedBadgeColor);
+                Theme.dialogs_countTextPaint.setColor(savedTextColor);
+            }
         }
-        if (glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu && !isMenuPillInOverlay()) {
+        if (glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu && !isMenuPillInOverlay() && !iosHeaderLayout) {
             glassDrawableMenu.setBounds(getWidth() - Math.max(s, menuWidth) - p * 2, t, getWidth(), b);
             glassDrawableMenu.setAlpha(hasForcedMenuWidth ? 255 : (int) (255 * animatorHasMenuItems.getFloatValue()));
             glassDrawableMenu.draw(canvas);
@@ -2693,10 +2758,43 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
     }
 
+    /**
+     * Tele iOS fixed chat header (set by ChatActivity): back capsule with the unread
+     * badge, a separate 40%-width name/status capsule and the avatar alone at the
+     * right edge — no other header icons.
+     */
+    private boolean iosHeaderLayout;
+    private int backUnreadCount;
+    private StaticLayout backUnreadLayout;
+    private int backUnreadBadgeWidth;
+    private int iosCapsuleLeft, iosCapsuleWidth;
+
+    public void setIosHeaderLayout(boolean enabled) {
+        if (iosHeaderLayout != enabled) {
+            iosHeaderLayout = enabled;
+            if (menu != null && enabled) {
+                menu.setVisibility(GONE);
+            }
+            requestLayout();
+            invalidate();
+        }
+    }
+
     public void unreadBadgeSetCount(int count) {
+        backUnreadCount = Math.max(0, count);
+        if (backUnreadCount > 0) {
+            String countString = backUnreadCount > 99 ? "99+" : Integer.toString(backUnreadCount);
+            int width = Math.max(dp(12), (int) Math.ceil(Theme.dialogs_countTextPaint.measureText(countString))) + dp(14);
+            backUnreadBadgeWidth = width;
+            backUnreadLayout = new StaticLayout(countString, Theme.dialogs_countTextPaint, width, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
+        } else {
+            backUnreadLayout = null;
+            backUnreadBadgeWidth = 0;
+        }
         if (backButtonImageView != null && NekoConfig.unreadBadgeOnBackButton.Bool()) {
             backButtonImageView.setUnread(count);
         }
+        invalidate();
     }
 
     public void setUseContainerForTitles() {
