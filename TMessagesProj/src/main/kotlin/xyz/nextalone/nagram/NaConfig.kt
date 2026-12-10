@@ -1584,6 +1584,25 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    // Tele iOS — message bubble design (Turbo > Message Bubbles)
+    val bubbleNotchDp =
+        addConfig(
+            "BubbleNotchDp",
+            ConfigItem.configTypeInt,
+            2
+        )
+    val bubbleCornerDp =
+        addConfig(
+            "BubbleCornerDp",
+            ConfigItem.configTypeInt,
+            14
+        )
+    val bubbleTailOff =
+        addConfig(
+            "BubbleTailOff",
+            ConfigItem.configTypeBool,
+            false
+        )
     val disableComplexAnimations =
         addConfig(
             "DisableComplexAnimations",

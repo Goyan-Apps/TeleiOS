@@ -30,6 +30,8 @@ import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
+import android.graphics.drawable.GradientDrawable;
+import android.media.AudioManager;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.RectF;
@@ -113,6 +115,7 @@ import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
+import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Adapters.FiltersView;
 import org.telegram.ui.CastSync;
 import org.telegram.ui.Cells.AudioPlayerCell;
@@ -194,6 +197,13 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
     private ActionBarMenuItem searchItem;
     private boolean blurredAnimationInProgress;
     private View[] buttons = new View[7];
+    // Tele iOS — full-screen player chrome
+    private ImageView closeImageView;
+    private ImageView titleAddButton;
+    private ImageView outputButton;
+    private ImageView queueButton;
+    private ImageView shuffleButton;
+    private FrameLayout bottomView;
     private SpringAnimation seekBarBufferSpring;
 
     private boolean draggingSeekBar;
@@ -307,6 +317,46 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
         parentActivity = (LaunchActivity) context;
 
+        // Tele iOS — the player sheet is always dark glass (iOS style): wrap the theme
+        // provider with a fixed readable palette so every icon/text stays white on the
+        // dark navy glass in both light and dark themes
+        final Theme.ResourcesProvider originalPlayerProvider = resourcesProvider;
+        Theme.ResourcesProvider glassProvider = new Theme.ResourcesProvider() {
+            @Override
+            public Integer getColor(int key) {
+                switch (key) {
+                    case Theme.key_player_actionBarTitle:
+                        return 0xFFFFFFFF;
+                    case Theme.key_player_actionBarSubtitle:
+                        return 0xB3FFFFFF;
+                    case Theme.key_player_time:
+                        return 0x8CFFFFFF;
+                    case Theme.key_player_button:
+                        return 0xFFFFFFFF;
+                    case Theme.key_player_buttonActive:
+                        return 0xFF8AB4F8;
+                    case Theme.key_player_progress:
+                        return 0xFFFFFFFF;
+                    case Theme.key_player_progressBackground:
+                        return 0x4DFFFFFF;
+                    case Theme.key_listSelector:
+                        return 0x24FFFFFF;
+                    case Theme.key_dialogBackground:
+                        return 0xFF101623;
+                    case Theme.key_sheet_scrollUp:
+                        return 0x59FFFFFF;
+                    case Theme.key_dialogEmptyText:
+                        return 0x8CFFFFFF;
+                    case Theme.key_windowBackgroundGray:
+                        return 0xFF0C111C;
+                    default:
+                        return null;
+                }
+            }
+        };
+        resourcesProvider = glassProvider;
+        this.resourcesProvider = glassProvider;
+
         TAG = DownloadController.getInstance(currentAccount).generateObserverTag();
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.messagePlayingDidReset);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.messagePlayingPlayStateChanged);
@@ -356,21 +406,24 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                 FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) blurredView.getLayoutParams();
                 lp.topMargin = -getPaddingTop();
 
-                int contentSize = dp(179 + (!isMyList() && !noforwards ? 52 : 0));
-                if (playlist.size() > 1) {
-                    contentSize += backgroundPaddingTop + playlist.size() * dp(56);
-                }
+                int contentSize;
                 int padding;
+                // Tele iOS — full-screen player card: the player fills ~94% of the sheet
+                // height; the playlist slides up behind it via the queue button
+                int playerHeight = (int) (availableHeight * 0.94f);
+                FrameLayout.LayoutParams playerLp = (FrameLayout.LayoutParams) playerLayout.getLayoutParams();
+                if (playerLp.height != playerHeight) {
+                    playerLp.height = playerHeight;
+                }
+                FrameLayout.LayoutParams shadowLp = (FrameLayout.LayoutParams) playerShadow.getLayoutParams();
+                if (shadowLp.bottomMargin != playerHeight) {
+                    shadowLp.bottomMargin = playerHeight;
+                }
+                contentSize = playerHeight;
                 if (searching || keyboardVisible) {
                     padding = dp(8);
                 } else {
-                    padding = (contentSize < availableHeight ? availableHeight - contentSize : availableHeight - (int) (availableHeight / 5 * 3.5f)) + dp(8);
-                    if (padding > availableHeight - dp(179 + (!isMyList() && !noforwards ? 52 : 0) + 150)) {
-                        padding = availableHeight - dp(179 + (!isMyList() && !noforwards ? 52 : 0) + 150);
-                    }
-                    if (padding < 0) {
-                        padding = 0;
-                    }
+                    padding = Math.max(0, availableHeight - contentSize) + dp(8);
                 }
 //                if (isMyList()) {
 //                    padding = Math.min(padding/2, dp(240));
@@ -400,7 +453,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                     if (listAdapter.getItemCount() > 0) {
                         dismiss = ev.getY() < scrollOffsetY + dp(12);
                     } else {
-                        dismiss = ev.getY() < getMeasuredHeight() - dp(179 + (!isMyList() && !noforwards ? 52 : 0) + 12);
+                        dismiss = playerLayout != null && ev.getY() < getMeasuredHeight() - playerLayout.getMeasuredHeight() - dp(12);
                     }
                     if (dismiss) {
                         dismiss();
@@ -548,12 +601,71 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         playerShadow = new View(context);
         ThemeBind.backgroundColor(playerShadow, Theme.key_dialogShadowLine, resourcesProvider);
                 playerLayout = new FrameLayout(context) {
+            // Tele iOS — full-screen iOS arrangement: big centered artwork, info row
+            // below it, thin seekbar, centered controls and the bottom output/speed/queue
+            // row. All children are positioned here after the plain margin layout.
             @Override
             protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
                 super.onLayout(changed, left, top, right, bottom);
-                if (playbackSpeedButton != null && durationTextView != null) {
-                    int x = durationTextView.getLeft() - dp(4) - playbackSpeedButton.getMeasuredWidth();
-                    playbackSpeedButton.layout(x, playbackSpeedButton.getTop(), x + playbackSpeedButton.getMeasuredWidth(), playbackSpeedButton.getBottom());
+                final int W = getMeasuredWidth();
+                final int H = getMeasuredHeight();
+                final int sbH = AndroidUtilities.statusBarHeight;
+
+                if (closeImageView != null) {
+                    closeImageView.layout(dp(16), sbH + dp(12), dp(16) + dp(44), sbH + dp(12) + dp(44));
+                }
+                if (optionsButton != null) {
+                    optionsButton.layout(W - dp(16) - dp(44), sbH + dp(12), W - dp(16), sbH + dp(12) + dp(44));
+                }
+
+                int usedBelow = dp(58 + 62 + 40 + 96 + 84);
+                int artSize = Math.min(W - dp(48), H - sbH - dp(84) - usedBelow);
+                artSize = Math.max(dp(140), Math.min(artSize, (int) (H * 0.46f)));
+                int artY = sbH + dp(72);
+                if (coverContainer != null) {
+                    coverContainer.layout((W - artSize) / 2, artY, (W + artSize) / 2, artY + artSize);
+                }
+
+                int infoY = artY + artSize + dp(20);
+                if (titleTextView != null) {
+                    titleTextView.layout(dp(24), infoY, W - dp(24), infoY + titleTextView.getMeasuredHeight());
+                }
+                if (authorTextView != null) {
+                    authorTextView.layout(dp(24), infoY + dp(32), W - dp(24) - dp(56), infoY + dp(32) + authorTextView.getMeasuredHeight());
+                }
+                if (titleAddButton != null && titleAddButton.getVisibility() == VISIBLE) {
+                    titleAddButton.layout(W - dp(24) - dp(44), infoY + dp(2), W - dp(24), infoY + dp(2) + dp(44));
+                }
+
+                int barY = infoY + dp(66);
+                if (seekBarView != null) {
+                    seekBarView.layout(dp(24), barY, W - dp(24), barY + dp(44));
+                }
+                if (progressView != null) {
+                    progressView.layout(dp(24), barY + dp(23), W - dp(24), barY + dp(23) + dp(2));
+                }
+                if (timeTextView != null) {
+                    timeTextView.layout(dp(24), barY + dp(46), dp(24) + timeTextView.getMeasuredWidth(), barY + dp(46) + timeTextView.getMeasuredHeight());
+                }
+                if (durationTextView != null) {
+                    durationTextView.layout(W - dp(24) - durationTextView.getMeasuredWidth(), barY + dp(46), W - dp(24), barY + dp(46) + durationTextView.getMeasuredHeight());
+                }
+
+                int controlsY = H - dp(224);
+                if (bottomView != null) {
+                    bottomView.layout(0, controlsY, W, controlsY + dp(100));
+                }
+
+                int bottomRowY = H - dp(112);
+                if (outputButton != null) {
+                    outputButton.layout(dp(24), bottomRowY, dp(24) + dp(44), bottomRowY + dp(44));
+                }
+                if (queueButton != null) {
+                    queueButton.layout(W - dp(24) - dp(44), bottomRowY, W - dp(24), bottomRowY + dp(44));
+                }
+                if (playbackSpeedButton != null) {
+                    int x = (W - playbackSpeedButton.getMeasuredWidth()) / 2;
+                    playbackSpeedButton.layout(x, bottomRowY + dp(4), x + playbackSpeedButton.getMeasuredWidth(), bottomRowY + dp(4) + playbackSpeedButton.getMeasuredHeight());
                 }
             }
 
@@ -593,14 +705,15 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                 }
             }
         };
-        playerLayout.addView(coverContainer, LayoutHelper.createFrame(44, 44, Gravity.TOP | Gravity.RIGHT, 0, 20, 20, 0));
+        coverContainer.setCornersRadius(dp(16));
+        playerLayout.addView(coverContainer, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT));
 
         titleTextView = new ClippingTextViewSwitcher(context) {
             @Override
             protected TextView createTextView() {
                 final TextView textView = new MarqueeTextView(context);
                 ThemeBind.textColor(textView, Theme.key_player_actionBarTitle, AudioPlayerAlert.this.resourcesProvider);
-                textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
+                textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 21);
                 textView.setTypeface(AndroidUtilities.bold());
                 textView.setEllipsize(TextUtils.TruncateAt.END);
                 textView.setSingleLine(true);
@@ -614,7 +727,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             protected TextView createTextView() {
                 final TextView textView = new MarqueeTextView(context);
                 ThemeBind.textColor(textView, Theme.key_player_time, AudioPlayerAlert.this.resourcesProvider);
-                textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+                textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
                 textView.setEllipsize(TextUtils.TruncateAt.END);
                 textView.setSingleLine(true);
                 textView.setPadding(dp(6), 0, dp(6), dp(1));
@@ -654,7 +767,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                 return super.onTouch(ev);
             }
         };
-        seekBarView.setLineWidth(4);
+        seekBarView.setLineWidth(3);
         seekBarView.setSliderStyleOverride(SeekBarView.SLIDER_STYLE_DEFAULT);
         seekBarView.setDelegate(new SeekBarView.SeekBarViewDelegate() {
             @Override
@@ -772,55 +885,90 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         });
         updatePlaybackButton(false);
 
-        FrameLayout bottomView = new FrameLayout(context) {
+        // Tele iOS — top chrome (close + options), info-row add button and the bottom
+        // output / queue controls; every action is real (dismiss, save-to-playlist,
+        // audio route picker, playlist reveal)
+        closeImageView = new ImageView(context);
+        closeImageView.setImageResource(R.drawable.arrow_more_solar);
+        closeImageView.setScaleType(ImageView.ScaleType.CENTER);
+        closeImageView.setBackgroundDrawable(createGlassCircle());
+        closeImageView.setColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN);
+        closeImageView.setContentDescription(LocaleController.getString(R.string.Close));
+        closeImageView.setOnClickListener(v -> dismiss());
+        playerLayout.addView(closeImageView, LayoutHelper.createFrame(44, 44, Gravity.TOP | Gravity.LEFT, 16, 20, 0, 0));
+
+        titleAddButton = new ImageView(context);
+        titleAddButton.setImageResource(R.drawable.baseline_playlist_add_24);
+        titleAddButton.setScaleType(ImageView.ScaleType.CENTER);
+        titleAddButton.setBackgroundDrawable(createGlassCircle());
+        titleAddButton.setColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN);
+        titleAddButton.setContentDescription(LocaleController.getString(R.string.AudioAddToProfile));
+        titleAddButton.setVisibility(isMyList() ? View.VISIBLE : View.GONE);
+        titleAddButton.setOnClickListener(v -> onSubItemClick(8));
+        playerLayout.addView(titleAddButton, LayoutHelper.createFrame(44, 44, Gravity.TOP | Gravity.LEFT, 0, 0, 24, 0));
+
+        outputButton = new ImageView(context);
+        outputButton.setImageResource(R.drawable.calls_menu_speaker_solar);
+        outputButton.setScaleType(ImageView.ScaleType.CENTER);
+        outputButton.setBackgroundDrawable(createGlassCircle());
+        outputButton.setColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN);
+        outputButton.setContentDescription(LocaleController.getString(R.string.VoipSpeaker));
+        outputButton.setOnClickListener(this::showAudioOutputPicker);
+        playerLayout.addView(outputButton, LayoutHelper.createFrame(44, 44, Gravity.TOP | Gravity.LEFT, 24, 0, 0, 0));
+
+        queueButton = new ImageView(context);
+        queueButton.setImageResource(R.drawable.baseline_queue_music_24);
+        queueButton.setScaleType(ImageView.ScaleType.CENTER);
+        queueButton.setBackgroundDrawable(createGlassCircle());
+        queueButton.setColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN);
+        queueButton.setContentDescription(LocaleController.getString(R.string.AccDescrQueueList));
+        queueButton.setOnClickListener(v -> toggleQueueVisible());
+        playerLayout.addView(queueButton, LayoutHelper.createFrame(44, 44, Gravity.TOP | Gravity.LEFT, 0, 0, 24, 0));
+
+        shuffleButton = new ImageView(context);
+        shuffleButton.setImageResource(R.drawable.player_new_shuffle);
+        shuffleButton.setScaleType(ImageView.ScaleType.CENTER);
+        shuffleButton.setColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN);
+        shuffleButton.setBackgroundDrawable(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(24)));
+        shuffleButton.setContentDescription(LocaleController.getString(R.string.ShuffleList));
+        shuffleButton.setOnClickListener(v -> {
+            MediaController.getInstance().setPlaybackOrderType(SharedConfig.shuffleMusic ? 0 : 2);
+            listAdapter.notifyDataSetChanged();
+            updateShuffleButton();
+        });
+        playerLayout.addView(shuffleButton, LayoutHelper.createFrame(48, 48, Gravity.TOP | Gravity.LEFT, 0, 0, 0, 0));
+
+        bottomView = new FrameLayout(context) {
             @Override
             protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
                 if (buttons == null || buttons.length == 0) {
                     return;
                 }
-
-                int numButtons = buttons.length;
-                int nominalButtonWidth = dp(48);
-                int t = dp(9);
-                int sidePadding = dp(4);
-
-                int availableWidth = right - left;
-                int totalNominalWidthPlusSidePaddings = (numButtons * nominalButtonWidth) + (2 * sidePadding);
-                int spaceToDistributeInGaps = availableWidth - totalNominalWidthPlusSidePaddings;
-
-                int numGaps = numButtons - 1;
-                int distPerGap = 0;
-                if (numGaps > 0) {
-                    distPerGap = spaceToDistributeInGaps / numGaps;
+                // Tele iOS — controls row: [shuffle][prev][PLAY][next][repeat] with the
+                // big glass play button in the middle (iOS reference layout)
+                int numButtons = 5;
+                int[] slotWidths = {dp(52), dp(56), dp(78), dp(56), dp(52)};
+                int centerY = (bottom - top) / 2;
+                int total = 0;
+                for (int w : slotWidths) {
+                    total += w;
                 }
-
-                if (distPerGap < 0) {
-                    distPerGap = 0;
-                }
-
+                int gap = Math.max(dp(2), (right - left - total) / (numButtons - 1));
+                int x = (right - left - total - gap * (numButtons - 1)) / 2;
                 for (int i = 0; i < numButtons; i++) {
                     View button = buttons[i];
                     if (button == null) {
                         continue;
                     }
-
-                    int nominalSlotLeft = sidePadding + i * (nominalButtonWidth + distPerGap);
-
-                    int buttonActualWidth = button.getMeasuredWidth();
-
-                    if (buttonActualWidth == 0) {
-                         button.measure(
-                            MeasureSpec.makeMeasureSpec(dp(48), MeasureSpec.AT_MOST),
-                            MeasureSpec.makeMeasureSpec(dp(48), MeasureSpec.EXACTLY)
+                    if (button.getMeasuredWidth() == 0) {
+                        button.measure(
+                            MeasureSpec.makeMeasureSpec(slotWidths[i], MeasureSpec.EXACTLY),
+                            MeasureSpec.makeMeasureSpec(slotWidths[i], MeasureSpec.EXACTLY)
                         );
-                        buttonActualWidth = button.getMeasuredWidth();
-                         if (buttonActualWidth == 0) buttonActualWidth = nominalButtonWidth;
                     }
-
-                    int centeringOffset = (nominalButtonWidth - buttonActualWidth) / 2;
-                    int actualButtonLeft = nominalSlotLeft + centeringOffset;
-
-                    button.layout(actualButtonLeft, t, actualButtonLeft + buttonActualWidth, t + button.getMeasuredHeight());
+                    int bw = Math.min(slotWidths[i], button.getMeasuredWidth());
+                    button.layout(x, centerY - bw / 2, x + bw, centerY - bw / 2 + bw);
+                    x += slotWidths[i] + gap;
                 }
             }
         };
@@ -836,7 +984,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             forwardButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             forwardButton.setTextColor(getThemedColor(Theme.key_player_button));
             forwardButton.setPadding(dp(8), 0, dp(8), 0);
-            bottomView.addView(forwardButton, frame);
+            forwardButton.setVisibility(View.GONE); // Tele iOS — hidden (long-press prev/next seeks)
 
             backwardButton = new TextView(context);
             backwardButton.setText("–" + s + "s");
@@ -844,7 +992,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             backwardButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             backwardButton.setTextColor(getThemedColor(Theme.key_player_button));
             backwardButton.setPadding(dp(8), 0, dp(8), 0);
-            bottomView.addView(backwardButton, frame);
+            backwardButton.setVisibility(View.GONE); // Tele iOS — hidden (long-press prev/next seeks)
 
             if (Build.VERSION.SDK_INT >= 21) {
                 forwardButton.setBackgroundDrawable(Theme.createSelectorDrawable(color, 1, AndroidUtilities.dp(24)));
@@ -859,9 +1007,10 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             });
         }
 
-        playerLayout.addView(bottomView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 66, Gravity.TOP | Gravity.LEFT, 0, 111, 0, 0));
+        playerLayout.addView(bottomView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 100, Gravity.TOP | Gravity.LEFT, 0, 0, 0, 0));
 
-        buttons[0] = repeatButton = new ActionBarMenuItem(context, null, 0, 0, false, resourcesProvider);
+        buttons[0] = shuffleButton;
+        buttons[4] = repeatButton = new ActionBarMenuItem(context, null, 0, 0, false, resourcesProvider);
         repeatButton.setLongClickEnabled(false);
         repeatButton.setShowSubmenuByMove(false);
         repeatButton.setAdditionalYOffset(-dp(166 + 48));
@@ -921,9 +1070,8 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         final int iconColor = getThemedColor(Theme.key_player_button);
         float touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
 
-        buttons[1] = backwardButton;
 
-        buttons[2] = prevButton = new RLottieImageView(context) {
+        prevButton = new RLottieImageView(context) {
             float startX;
             float startY;
 
@@ -1066,13 +1214,14 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             bottomView.addView(prevButton, LayoutHelper.createFrame(48, 48, Gravity.LEFT | Gravity.TOP));
         }        prevButton.setContentDescription(LocaleController.getString(R.string.AccDescrPrevious));
 
-        buttons[3] = playButton = new ImageView(context);
+        playButton = new ImageView(context);
         playButton.setScaleType(ImageView.ScaleType.CENTER);
-        playButton.setImageDrawable(playPauseDrawable = new PlayPauseDrawable(28));
+        playButton.setImageDrawable(playPauseDrawable = new PlayPauseDrawable(34));
         playPauseDrawable.setPause(!MediaController.getInstance().isMessagePaused(), false);
         ThemeBind.colorFilter(playButton, Theme.key_player_button, resourcesProvider, PorterDuff.Mode.MULTIPLY);
         ThemeBind.selectorBackground(playButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(24)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
-        bottomView.addView(playButton, LayoutHelper.createFrame(48, 48, Gravity.LEFT | Gravity.TOP));
+        playButton.setBackgroundDrawable(createGlassCircle());
+        bottomView.addView(playButton, LayoutHelper.createFrame(78, 78, Gravity.LEFT | Gravity.TOP));
         playButton.setOnClickListener(v -> {
             if (MediaController.getInstance().isDownloadingCurrentMessage()) {
                 return;
@@ -1084,7 +1233,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             }
         });
 
-        buttons[4] = nextButton = new RLottieImageView(context) {
+        nextButton = new RLottieImageView(context) {
 
             float startX;
             float startY;
@@ -1186,17 +1335,19 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         if (messageObject != null && !messageObject.isVoice()) {
             bottomView.addView(nextButton, LayoutHelper.createFrame(48, 48, Gravity.LEFT | Gravity.TOP));
         }        nextButton.setContentDescription(LocaleController.getString(R.string.Next));
+        buttons[1] = prevButton;
+        buttons[2] = playButton;
+        buttons[3] = nextButton;
 
-        buttons[5] = forwardButton;
 
-        buttons[6] = optionsButton = new ActionBarMenuItem(context, null, 0, iconColor, false, resourcesProvider);
+        optionsButton = new ActionBarMenuItem(context, null, 0, iconColor, false, resourcesProvider);
         optionsButton.setIcon(optionsIcon = new ChooseQualityLayout.QualityIcon(context, R.drawable.ic_ab_other, resourcesProvider));
         optionsButton.setLongClickEnabled(false);
         optionsButton.setAdditionalYOffset(-dp(157 + 40));
         ThemeBind.selectorBackground(optionsButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(18)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
         optionsButton.setOnClickListener(this::showMenuOptions);
 
-        bottomView.addView(optionsButton, LayoutHelper.createFrame(48, 48, Gravity.LEFT | Gravity.TOP));
+        playerLayout.addView(optionsButton, LayoutHelper.createFrame(44, 44, Gravity.TOP | Gravity.LEFT, 0, 0, 16, 0));
 
         castItemButton = new CastMediaRouteButton(context) {
             @Override
@@ -2280,6 +2431,16 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             Theme.setSelectorDrawableColor(repeatButton.getBackground(), getThemedColor(Theme.key_player_buttonActive) & 0x19ffffff, true);
             repeatButton.setContentDescription(LocaleController.getString(R.string.PlayOnce));
         }
+        updateShuffleButton();
+    }
+
+    private void updateShuffleButton() {
+        if (shuffleButton == null) {
+            return;
+        }
+        boolean active = SharedConfig.shuffleMusic || SharedConfig.playOrderReversed;
+        shuffleButton.setColorFilter(active ? getThemedColor(Theme.key_player_buttonActive) : getThemedColor(Theme.key_player_button), PorterDuff.Mode.SRC_IN);
+        shuffleButton.setContentDescription(LocaleController.getString(active ? R.string.AccDescrShuffleOn : R.string.AccDescrShuffleOff));
     }
 
     private void updateProgress(MessageObject messageObject) {
@@ -2325,6 +2486,11 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             if (lastTime != newTime) {
                 lastTime = newTime;
                 timeTextView.setText(AndroidUtilities.formatShortDuration(newTime));
+                // Tele iOS — remaining time on the right, iOS style
+                int totalDur = lastDuration > 0 ? lastDuration : (int) messageObject.getDuration();
+                if (totalDur > 0) {
+                    durationTextView.setText("-" + AndroidUtilities.formatShortDuration(Math.max(0, totalDur - newTime)));
+                }
             }
             seekBarView.updateTimestamps(messageObject, null);
         }
@@ -2383,14 +2549,8 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             );
             if (noforwards != this.noforwards) {
                 this.noforwards = noforwards;
-
-                FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) playerLayout.getLayoutParams();
-                layoutParams.height = dp(179 + (!noforwards && !isMyList() ? 52 : 0));
-                playerLayout.setLayoutParams(layoutParams);
-
-                layoutParams = (FrameLayout.LayoutParams) playerShadow.getLayoutParams();
-                layoutParams.bottomMargin = dp(179 + (!isMyList() && !noforwards ? 52 : 0));
-                playerShadow.setLayoutParams(layoutParams);
+                // Tele iOS — the player layout height is owned by containerView.onMeasure
+                // (full-screen card); only the flag is tracked here
             }
             checkIfMusicDownloaded(messageObject);
             updateProgress(messageObject, !sameMessageObject);
@@ -2415,14 +2575,10 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             int duration = lastDuration = (int) messageObject.getDuration();
 
             if (durationTextView != null) {
-                durationTextView.setText(duration != 0 ? AndroidUtilities.formatShortDuration(duration) : "-:--");
+                durationTextView.setText(duration != 0 ? "-" + AndroidUtilities.formatShortDuration(duration) : "-:--");
             }
 
-            if (duration > 60 * 10) {
-                playbackSpeedButton.setVisibility(View.VISIBLE);
-            } else {
-                playbackSpeedButton.setVisibility(View.GONE);
-            }
+            playbackSpeedButton.setVisibility(View.VISIBLE);
 
             if (!sameMessageObject) {
                 preloadNeighboringThumbs();
@@ -2459,7 +2615,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
     private ImageLocation getArtworkThumbImageLocation(MessageObject messageObject) {
         final TLRPC.Document document = messageObject.getDocument();
-        TLRPC.PhotoSize thumb = document != null ? FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 360) : null;
+        TLRPC.PhotoSize thumb = document != null ? FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 800) : null;
         if (!(thumb instanceof TLRPC.TL_photoSize) && !(thumb instanceof TLRPC.TL_photoSizeProgressive)) {
             thumb = null;
         }
@@ -2933,6 +3089,52 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         });
     }
 
+    /** Tele iOS — translucent glass circle behind the round player buttons. */
+    private static GradientDrawable createGlassCircle() {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setShape(GradientDrawable.OVAL);
+        drawable.setColor(0x22FFFFFF);
+        drawable.setStroke(AndroidUtilities.dp(1), 0x1EFFFFFF);
+        return drawable;
+    }
+
+    /** Tele iOS — reveal/hide the playlist by sliding the player card up. */
+    private void toggleQueueVisible() {
+        if (playerLayout == null) {
+            return;
+        }
+        boolean showList = playerLayout.getTranslationY() == 0f;
+        float target = showList ? -playerLayout.getMeasuredHeight() : 0f;
+        playerLayout.animate().translationY(target).setDuration(280L)
+                .setInterpolator(CubicBezierInterpolator.DEFAULT).start();
+    }
+
+    /** Tele iOS — real audio output route picker (speaker / earpiece / bluetooth). */
+    private void showAudioOutputPicker(View v) {
+        AudioManager audioManager = (AudioManager) parentActivity.getSystemService(Context.AUDIO_SERVICE);
+        if (audioManager == null) {
+            return;
+        }
+        final ItemOptions o = ItemOptions.makeOptions(container, resourcesProvider, v, true);
+        o.add(R.drawable.calls_menu_speaker_solar, getString(R.string.VoipSpeaker), () -> {
+            audioManager.setMode(AudioManager.MODE_NORMAL);
+            audioManager.setSpeakerphoneOn(true);
+        });
+        boolean btConnected = audioManager.isBluetoothA2dpOn() || audioManager.isBluetoothScoOn();
+        o.add(R.drawable.msg_voice_headphones_solar, getString(R.string.PlayerEarpiece), () -> {
+            audioManager.setSpeakerphoneOn(false);
+            audioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
+        });
+        if (btConnected) {
+            o.add(R.drawable.msg_voice_headphones_solar, getString(R.string.PlayerBluetooth), () -> {
+                audioManager.setMode(AudioManager.MODE_NORMAL);
+                audioManager.setSpeakerphoneOn(false);
+            });
+        }
+        o.setGravity(Gravity.CENTER);
+        o.show();
+    }
+
     private void showMenuOptions(View v) {
         final MessageObject messageObject = MediaController.getInstance().getPlayingMessageObject();
         if (messageObject == null) {
@@ -3380,6 +3582,12 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                     imageViews[i].setVisibility(GONE);
                 }
                 addView(imageViews[i], LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+            }
+        }
+
+        public final void setCornersRadius(int radius) {
+            for (BackupImageView v : imageViews) {
+                v.setRoundRadius(radius);
             }
         }
 

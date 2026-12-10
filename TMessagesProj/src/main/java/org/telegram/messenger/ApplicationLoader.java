@@ -328,6 +328,11 @@ public class ApplicationLoader extends Application {
         super.onCreate();
         installCrashReportFilter();
 
+        // Tele iOS — apply the bundled Noto Naskh Arabic as the app-wide default font
+        // (system font-family swap; safe no-op if the platform blocks the reflection).
+        // Skipped in the widget engine's isolated process below via the early return.
+        tw.nekomimi.nekogram.helpers.TeleiosFonts.apply();
+
         // The widget engine's isolated process has no files, network or accounts: none of the client starts there.
         if (org.telegram.utils.twidget.WidgetEngineService.isEngineProcess()) {
             return;

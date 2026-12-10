@@ -97,9 +97,9 @@ public class TypefaceHelper {
             case FONT_CATEGORY_MONO -> tw.nekomimi.nekogram.NekoConfig.customFontMono;
             default -> null;
         };
-        if (config == null) return null;
+        if (config == null) return defaultTeleiosFont(category);
         String path = config.String();
-        if (path == null || path.isEmpty()) return null;
+        if (path == null || path.isEmpty()) return defaultTeleiosFont(category);
         Typeface cached = fontCache.get(path);
         if (cached != null) return cached;
         try {
@@ -118,6 +118,42 @@ public class TypefaceHelper {
             FileLog.e("Failed to load custom font: " + path, e);
             return null;
         }
+    }
+
+    // Tele iOS — the app-wide default text font: bundled Noto Naskh Arabic (regular +
+    // bold). Used for the regular/bold categories whenever the user has not picked a
+    // custom font, so Telegram's medium/bold asset typefaces render with Naskh too.
+    private static Typeface teleiosRegular;
+    private static Typeface teleiosBold;
+
+    public static Typeface getTeleiosDefaultFont(boolean bold) {
+        Typeface cached = bold ? teleiosBold : teleiosRegular;
+        if (cached != null) {
+            return cached;
+        }
+        try {
+            Typeface tf = Typeface.createFromAsset(ApplicationLoader.applicationContext.getAssets(),
+                    bold ? "fonts/NotoNaskhArabic-Bold.ttf" : "fonts/NotoNaskhArabic-Regular.ttf");
+            if (bold) {
+                teleiosBold = tf;
+            } else {
+                teleiosRegular = tf;
+            }
+            return tf;
+        } catch (Throwable t) {
+            FileLog.e("TeleiOS: failed to load default Naskh font", t);
+            return null;
+        }
+    }
+
+    private static Typeface defaultTeleiosFont(String category) {
+        if (FONT_CATEGORY_REGULAR.equals(category)) {
+            return getTeleiosDefaultFont(false);
+        }
+        if (FONT_CATEGORY_BOLD.equals(category)) {
+            return getTeleiosDefaultFont(true);
+        }
+        return null;
     }
 
     public static boolean hasCustomFontForCategory(String category) {

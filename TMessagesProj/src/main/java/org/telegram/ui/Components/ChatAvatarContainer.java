@@ -945,10 +945,14 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     private boolean glassMode;
     public void setGlassMode() {
         if (titleTextView != null) {
-            titleTextView.setTextSizePx(dp(17.5f));
+            // Tele iOS — one step smaller so the title/status always fit the centered capsule
+            titleTextView.setTextSizePx(dp(16.5f));
         }
         if (subtitleTextView != null) {
-            subtitleTextView.setTextSizePx(dp(13.5f));
+            subtitleTextView.setTextSizePx(dp(12.5f));
+        }
+        if (animatedSubtitleTextView != null) {
+            animatedSubtitleTextView.setTextSizePx(dp(12.5f));
         }
         glassMode = true;
     }

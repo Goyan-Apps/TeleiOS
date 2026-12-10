@@ -11748,6 +11748,21 @@
     <string name="SBC_StateNoNetwork">No network</string>
     <string name="SBC_StateChats">Chats</string>
 
+    <!-- Tele iOS — Message Bubbles (Turbo section, 3 adjustable options) -->
+    <string name="BubbleDesign">Message Bubbles</string>
+    <string name="BubbleNotchDepth">Notch between tail and bubble</string>
+    <string name="BubbleNotchDepthAbout">Small recess where the tail meets the body of incoming and outgoing message bubbles</string>
+    <string name="BubbleCornerRadius">Bubble corner roundness</string>
+    <string name="BubbleCornerRadiusAbout">Applies to the three corners of the bubble (the corner that holds the tail is excluded)</string>
+    <string name="BubbleNoTail">Remove bubble tails</string>
+    <string name="BubbleNoTailAbout">No tails on any bubble; the corner roundness then applies to all four corners</string>
+
+    <string name="PlayerEarpiece">Earpiece</string>
+    <string name="PlayerBluetooth">Bluetooth headphones</string>
+    <string name="AccDescrQueueList">Show queue</string>
+    <string name="AccDescrShuffleOn">Shuffle on</string>
+    <string name="AccDescrShuffleOff">Shuffle off</string>
+
     <!-- Tele iOS — Main Header Customizer (floating main screen header capsules) -->
     <string name="MH_CustomizerTitle">Main Header Customizer</string>
     <string name="MH_SectionGeneral">General</string>

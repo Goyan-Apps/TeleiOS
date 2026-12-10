@@ -99,6 +99,29 @@ public class TurboSettingsActivity extends BaseNekoXSettingsActivity implements 
     private final AbstractConfigCell statusBarStudioRow = cellGroup.appendCell(new ConfigCellCustom("StatusBarStudio", ConfigCellCustom.CUSTOM_ITEM_StatusBarStudio, true));
     private final AbstractConfigCell mainHeaderCustomizerRow = cellGroup.appendCell(new ConfigCellCustom("MainHeaderCustomizer", ConfigCellCustom.CUSTOM_ITEM_MainHeaderCustomizer, true));
 
+    // Tele iOS — message bubble design (3 adjustable options)
+    private final AbstractConfigCell headerBubbles = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.BubbleDesign)));
+    private final AbstractConfigCell bubbleNotchRow = cellGroup.appendCell(new ConfigCellSelectBox("BubbleNotchDepth", NaConfig.INSTANCE.getBubbleNotchDp(), new String[]{
+            getString(R.string.None),
+            "1dp",
+            "2dp",
+            "3dp",
+            "4dp",
+            "6dp",
+    }, new int[]{0, 1, 2, 3, 4, 6}, null));
+    private final AbstractConfigCell bubbleRadiusRow = cellGroup.appendCell(new ConfigCellSelectBox("BubbleCornerRadius", NaConfig.INSTANCE.getBubbleCornerDp(), new String[]{
+            "8dp",
+            "10dp",
+            "12dp",
+            "14dp",
+            "16dp",
+            "18dp",
+            "20dp",
+            "24dp",
+    }, new int[]{8, 10, 12, 14, 16, 18, 20, 24}, null));
+    private final AbstractConfigCell bubbleTailOffRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBubbleTailOff(), getString(R.string.BubbleNoTailAbout), getString(R.string.BubbleNoTail)));
+    private final AbstractConfigCell dividerBubbles = cellGroup.appendCell(new ConfigCellDivider());
+
     private final AbstractConfigCell headerAppIcon = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.AppIcon)));
     private final AbstractConfigCell appIconPickerRow = cellGroup.appendCell(new ConfigCellCustom("AppIconPicker", ConfigCellCustom.CUSTOM_ITEM_AppIconPicker, true));
     private final AbstractConfigCell modernClassicIconsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getModernClassicIcons(), getString(R.string.ModernClassicIconsAbout)));
