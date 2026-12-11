@@ -1318,6 +1318,7 @@
     <string name="SaveToMusic">Save to music</string>
     <string name="IosBookmarkButton">Bookmark button (send to Saved Messages)</string>
     <string name="IosMediaSizePill">Show media size on thumbnails</string>
+    <string name="IosBookmarkBesideButton">Show Bookmark Button Beside Messages</string>
     <string name="HiddenAccountsTitle">Hidden Accounts</string>
     <string name="HiddenAccountsSetupHint">Create a six-digit PIN for the hidden accounts area</string>
     <string name="HiddenAccountsConfirmHint">Confirm the six-digit PIN</string>

@@ -1651,6 +1651,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private Drawable bookmarkDrawable; // nax
     private int bookmarkDrawableColor; // nax
     private boolean cachedIsBookmarked; // nax
+    private final android.graphics.RectF bookmarkBesideRect = new android.graphics.RectF(); // nax — touch area of the beside-bubble bookmark button
+    private boolean bookmarkBesidePressed; // nax
+    private android.graphics.drawable.Drawable bookmarkBesideOutlineDrawable; // nax
+    private android.graphics.drawable.Drawable bookmarkBesideFilledDrawable; // nax
+    private int bookmarkBesideOutlineColor; // nax
+    private int bookmarkBesideFilledColor; // nax
     private boolean drawBookmarkInTime; // nax
     private RectF boostCounterBounds;
     private BoostCounterSpan boostCounterSpan;
@@ -4696,6 +4702,16 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         forwardBotPressed = true;
                         result = true;
                     } else if (
+                        NaConfig.INSTANCE.getIosBookmarkBesideButton().Bool() &&
+                        bookmarkBesideRect.width() > 0 &&
+                        bookmarkBesideRect.contains(x, y)
+                    ) {
+                        // Tele iOS — tap on the beside-bubble bookmark button: handled here so
+                        // it never opens the message context menu or any delegate action
+                        bookmarkBesidePressed = true;
+                        result = true;
+                        invalidate();
+                    } else if (
                         sideButtonVisible &&
                         drawBookmarkButton &&
                         x >= bookmarkButtonX - dp(6) && x <= bookmarkButtonX + dp(38) &&
@@ -4855,6 +4871,15 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         bookmarkPressed = false;
                     } else if (event.getAction() == MotionEvent.ACTION_CANCEL) {
                         bookmarkPressed = false;
+                    }
+                    invalidate();
+                } else if (bookmarkBesidePressed) {
+                    if (event.getAction() == MotionEvent.ACTION_UP) {
+                        playSoundEffect(SoundEffectConstants.CLICK);
+                        toggleBookmarkBeside();
+                        bookmarkBesidePressed = false;
+                    } else if (event.getAction() == MotionEvent.ACTION_CANCEL) {
+                        bookmarkBesidePressed = false;
                     }
                     invalidate();
                 } else if (sideButtonPressed) {
@@ -17964,10 +17989,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (currentPosition == null && !transitionParams.animateBackgroundBoundsInner && !(enterTransitionInProgress && !currentMessageObject.isVoice())) {
             drawNamesLayout(canvas, 1f);
         }
-        // Tele iOS — persistent bookmark marker outside the bubble, near its bottom corner;
-        // it follows the message it belongs to because it is recomputed on every bind
-        if (cachedIsBookmarked && !drawBookmarkInTime && !transitionParams.animateBackgroundBoundsInner) {
-            drawBookmarkMarker(canvas);
+        // Tele iOS — tappable bookmark button outside the bubble; state is cached at
+        // bind time (cachedIsBookmarked) so it always follows the right message and
+        // disappears the moment the bookmark is removed
+        if (!transitionParams.animateBackgroundBoundsInner) {
+            drawBookmarkBesideButtonView(canvas);
         }
 
         if ((!autoPlayingMedia || !MediaController.getInstance().isPlayingMessageAndReadyToDraw(currentMessageObject) || isRoundVideo) && !transitionParams.animateBackgroundBoundsInner && !(currentMessageObject != null && currentMessageObject.preview)) {
@@ -24902,22 +24928,84 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     // bookmark start
-    // Tele iOS — bookmark marker placement: outside the bubble, next to its bottom
-    // corner, mirrored for outgoing and incoming; above the avatar when it occupies
-    // the incoming bottom corner
-    private void drawBookmarkMarker(Canvas canvas) {
-        int size = dp(12);
-        int color = getSenderNameColor();
+    // Tele iOS — tappable bookmark button in the empty space beside the bubble:
+    // incoming messages get it to the right of the bubble, outgoing to the left;
+    // it sits around the lower-middle of the bubble, above the share/bookmark
+    // side buttons, never covering the bubble, reactions, time or media
+    private void drawBookmarkBesideButtonView(Canvas canvas) {
+        if (currentMessageObject == null || !currentMessageObject.isSent() || currentMessageObject.isSponsored() || currentMessageObject.isQuickReply() || !NaConfig.INSTANCE.getIosBookmarkBesideButton().Bool()) {
+            bookmarkBesideRect.setEmpty();
+            return;
+        }
+        int size = dp(15);
         float left = backgroundDrawableLeft + transitionParams.deltaLeft;
         float right = backgroundDrawableRight + transitionParams.deltaRight;
+        float top = backgroundDrawableTop + transitionParams.deltaTop;
         float bottom = backgroundDrawableBottom + transitionParams.deltaBottom;
+        float x;
         if (currentMessageObject.isOutOwner()) {
-            drawBookmarkIcon(canvas, right + dp(5), bottom - dp(17), size, color, 1f);
-        } else if (isAvatarVisible) {
-            drawBookmarkIcon(canvas, dp(15), bottom - dp(58), size, color, 1f);
+            x = left - dp(8) - size;
         } else {
-            drawBookmarkIcon(canvas, left - dp(5) - size, bottom - dp(17), size, color, 1f);
+            x = right + dp(8);
         }
+        float y = top + (bottom - top) * 0.55f - size / 2f;
+        if (drawSideButton != 0 && sideStartY > 0 && sideStartY < bottom) {
+            float limit = sideStartY - dp(drawBookmarkButton ? 54 : 12) - size;
+            if (y > limit) {
+                y = Math.max(limit, top + dp(2));
+            }
+        }
+        bookmarkBesideRect.set(x - dp(14), y - dp(14), x + size + dp(14), y + size + dp(14));
+        if (cachedIsBookmarked) {
+            if (bookmarkBesideFilledDrawable == null) {
+                bookmarkBesideFilledDrawable = ContextCompat.getDrawable(getContext(), R.drawable.ios_bookmark_filled);
+                if (bookmarkBesideFilledDrawable != null) {
+                    bookmarkBesideFilledDrawable = bookmarkBesideFilledDrawable.mutate();
+                }
+            }
+        } else {
+            if (bookmarkBesideOutlineDrawable == null) {
+                bookmarkBesideOutlineDrawable = ContextCompat.getDrawable(getContext(), R.drawable.ios_bookmark_outline);
+                if (bookmarkBesideOutlineDrawable != null) {
+                    bookmarkBesideOutlineDrawable = bookmarkBesideOutlineDrawable.mutate();
+                }
+            }
+        }
+        Drawable drawable = cachedIsBookmarked ? bookmarkBesideFilledDrawable : bookmarkBesideOutlineDrawable;
+        if (drawable == null) {
+            return;
+        }
+        int color = getSenderNameColor();
+        if (cachedIsBookmarked ? bookmarkBesideFilledColor != color : bookmarkBesideOutlineColor != color) {
+            if (cachedIsBookmarked) {
+                bookmarkBesideFilledColor = color;
+            } else {
+                bookmarkBesideOutlineColor = color;
+            }
+            drawable.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+        }
+        drawable.setAlpha(bookmarkBesidePressed ? 130 : 255);
+        drawable.setBounds((int) x, (int) y, (int) (x + size), (int) (y + size));
+        drawable.draw(canvas);
+    }
+
+    // Tele iOS — toggle the bookmark for this exact message using the shared
+    // BookmarksHelper registry (no second database), then update the cached
+    // state so the icon flips immediately
+    private void toggleBookmarkBeside() {
+        if (currentMessageObject == null || !currentMessageObject.isSent() || currentMessageObject.isSponsored() || currentMessageObject.isQuickReply()) {
+            return;
+        }
+        long dialogId = currentMessageObject.getDialogId();
+        int messageId = currentMessageObject.getId();
+        if (BookmarksHelper.isBookmarked(currentAccount, dialogId, messageId)) {
+            BookmarksHelper.removeBookmark(currentAccount, dialogId, messageId);
+            cachedIsBookmarked = false;
+        } else {
+            BookmarksHelper.toggleBookmarks(currentAccount, dialogId, new int[]{messageId});
+            cachedIsBookmarked = true;
+        }
+        invalidate();
     }
 
     private void drawBookmarkIcon(Canvas canvas, float x, float y, int size, int color, float alpha) {

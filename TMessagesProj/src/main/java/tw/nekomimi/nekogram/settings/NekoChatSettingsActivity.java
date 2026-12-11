@@ -214,6 +214,10 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
                     add(new ConfigCellTextCheckIcon(NaConfig.INSTANCE.getShowFastForward(), R.drawable.msg_forward));
                 }
                 add(new ConfigCellTextCheckIcon(NaConfig.INSTANCE.getIosBookmarkButton(), getString(R.string.IosBookmarkButton), R.drawable.msg_stories_save));
+                add(new ConfigCellTextCheckIcon(NaConfig.INSTANCE.getIosBookmarkBesideButton(), null, getString(R.string.IosBookmarkBesideButton), R.drawable.msg_stories_save, false, () -> {
+                    NaConfig.INSTANCE.getIosBookmarkBesideButton().toggleConfigBool();
+                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
+                }));
                 add(new ConfigCellTextCheckIcon(NaConfig.INSTANCE.getIosMediaSizePill(), getString(R.string.IosMediaSizePill), R.drawable.menu_download_round));
                 add(new ConfigCellTextCheckIcon(NaConfig.INSTANCE.getShowSetReminder(), R.drawable.msg_calendar2));
                 add(new ConfigCellTextCheckIcon(NekoConfig.showAddToSavedMessages, getString(R.string.AddToSavedMessages), R.drawable.msg_saved));
