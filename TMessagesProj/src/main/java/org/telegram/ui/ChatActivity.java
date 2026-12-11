@@ -35230,7 +35230,8 @@ public class ChatActivity extends BaseFragment implements
             }
             chatListView.stopScroll();
             chatLayoutManager.setCanScrollVertically(false);
-            dimBehindView(v, true);
+            // Tele iOS — actually blur the backdrop: the two-arg overload runs with blur disabled
+            dimBehindView(v, true, true);
             hideHints(false);
             if (topUndoView != null) {
                 topUndoView.hide(true, 1);

@@ -205,6 +205,21 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
     private ImageView shuffleButton;
     private FrameLayout bottomView;
     private SpringAnimation seekBarBufferSpring;
+    /** Tele iOS — true when the sheet sits on light glass (light theme): black chrome */
+    private boolean lightSurface;
+
+    /** Tele iOS — icon chrome color that follows the sheet surface */
+    private int chromeColor() {
+        return lightSurface ? 0xFF000000 : 0xFFFFFFFF;
+    }
+
+    private GradientDrawable createGlassCircle() {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setShape(GradientDrawable.OVAL);
+        drawable.setColor(lightSurface ? 0x1F000000 : 0x22FFFFFF);
+        drawable.setStroke(AndroidUtilities.dp(1), lightSurface ? 0x33000000 : 0x1EFFFFFF);
+        return drawable;
+    }
 
     private boolean draggingSeekBar;
 
@@ -307,6 +322,13 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         super(context, true, resourcesProvider);
         doNotOverlayNavigationBar = true;
         fixNavigationBar();
+        try {
+            // keep the status bar colors consistent between the sheet and the activity behind:
+            // MIUI renders the icons twice when the windows disagree
+            getWindow().setStatusBarColor(Color.TRANSPARENT);
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
 
         MessageObject messageObject = MediaController.getInstance().getPlayingMessageObject();
         if (messageObject != null) {
@@ -317,43 +339,75 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
         parentActivity = (LaunchActivity) context;
 
-        // Tele iOS — the player sheet is always dark glass (iOS style): wrap the theme
-        // provider with a fixed readable palette so every icon/text stays white on the
-        // dark navy glass in both light and dark themes
+        // Tele iOS — the player follows the theme: light glass with black chrome in light
+        // themes, dark glass with white chrome in dark ones (iOS style, always readable)
         final Theme.ResourcesProvider originalPlayerProvider = resourcesProvider;
+        final int baseSheetColor = Theme.getColor(Theme.key_dialogBackground, originalPlayerProvider);
+        lightSurface = AndroidUtilities.computePerceivedBrightness(baseSheetColor) > 0.721f;
+        final boolean light = lightSurface;
         final Theme.ResourcesProvider playerProvider = new Theme.ResourcesProvider() {
             @Override
             public int getColor(int key) {
                 // theme keys are not compile-time constants — use an if-chain
-                if (key == Theme.key_player_actionBarTitle) {
-                    return 0xFFFFFFFF;
-                } else if (key == Theme.key_player_actionBarSubtitle) {
-                    return 0xB3FFFFFF;
-                } else if (key == Theme.key_player_time) {
-                    return 0x8CFFFFFF;
-                } else if (key == Theme.key_player_button) {
-                    return 0xFFFFFFFF;
-                } else if (key == Theme.key_player_buttonActive) {
-                    return 0xFF8AB4F8;
-                } else if (key == Theme.key_player_progress) {
-                    return 0xFFFFFFFF;
-                } else if (key == Theme.key_player_progressBackground) {
-                    return 0x4DFFFFFF;
-                } else if (key == Theme.key_listSelector) {
-                    return 0x24FFFFFF;
-                } else if (key == Theme.key_dialogBackground) {
-                    return 0xFF101623;
-                } else if (key == Theme.key_sheet_scrollUp) {
-                    return 0x59FFFFFF;
-                } else if (key == Theme.key_dialogEmptyText) {
-                    return 0x8CFFFFFF;
-                } else if (key == Theme.key_windowBackgroundGray) {
-                    return 0xFF0C111C;
+                if (light) {
+                    if (key == Theme.key_player_actionBarTitle) {
+                        return 0xFF000000;
+                    } else if (key == Theme.key_player_actionBarSubtitle) {
+                        return 0xB3000000;
+                    } else if (key == Theme.key_player_time) {
+                        return 0x8C000000;
+                    } else if (key == Theme.key_player_button) {
+                        return 0xFF000000;
+                    } else if (key == Theme.key_player_buttonActive) {
+                        return 0xFF000000;
+                    } else if (key == Theme.key_player_progress) {
+                        return 0xFF000000;
+                    } else if (key == Theme.key_player_progressBackground) {
+                        return 0x4D000000;
+                    } else if (key == Theme.key_listSelector) {
+                        return 0x24000000;
+                    } else if (key == Theme.key_dialogBackground) {
+                        return 0xFFF4F4F6;
+                    } else if (key == Theme.key_sheet_scrollUp) {
+                        return 0x59000000;
+                    } else if (key == Theme.key_dialogEmptyText) {
+                        return 0x8C000000;
+                    } else if (key == Theme.key_windowBackgroundGray) {
+                        return 0xFFF4F4F6;
+                    }
+                } else {
+                    if (key == Theme.key_player_actionBarTitle) {
+                        return 0xFFFFFFFF;
+                    } else if (key == Theme.key_player_actionBarSubtitle) {
+                        return 0xB3FFFFFF;
+                    } else if (key == Theme.key_player_time) {
+                        return 0x8CFFFFFF;
+                    } else if (key == Theme.key_player_button) {
+                        return 0xFFFFFFFF;
+                    } else if (key == Theme.key_player_buttonActive) {
+                        return 0xFF8AB4F8;
+                    } else if (key == Theme.key_player_progress) {
+                        return 0xFFFFFFFF;
+                    } else if (key == Theme.key_player_progressBackground) {
+                        return 0x4DFFFFFF;
+                    } else if (key == Theme.key_listSelector) {
+                        return 0x24FFFFFF;
+                    } else if (key == Theme.key_dialogBackground) {
+                        return 0xFF101623;
+                    } else if (key == Theme.key_sheet_scrollUp) {
+                        return 0x59FFFFFF;
+                    } else if (key == Theme.key_dialogEmptyText) {
+                        return 0x8CFFFFFF;
+                    } else if (key == Theme.key_windowBackgroundGray) {
+                        return 0xFF0C111C;
+                    }
                 }
                 return originalPlayerProvider != null ? originalPlayerProvider.getColor(key) : Theme.getDefaultColor(key);
             }
         };
         this.resourcesProvider = playerProvider;
+        // the sheet drawable was built by super() with the original provider – recolor it to match
+        setBackgroundColorKey(Theme.key_dialogBackground);
 
         TAG = DownloadController.getInstance(currentAccount).generateObserverTag();
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.messagePlayingDidReset);
@@ -890,7 +944,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         closeImageView.setImageResource(R.drawable.arrow_more_solar);
         closeImageView.setScaleType(ImageView.ScaleType.CENTER);
         closeImageView.setBackgroundDrawable(createGlassCircle());
-        closeImageView.setColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN);
+        closeImageView.setColorFilter(chromeColor(), PorterDuff.Mode.SRC_IN);
         closeImageView.setContentDescription(LocaleController.getString(R.string.Close));
         closeImageView.setOnClickListener(v -> dismiss());
         playerLayout.addView(closeImageView, LayoutHelper.createFrame(44, 44, Gravity.TOP | Gravity.LEFT, 16, 20, 0, 0));
@@ -899,7 +953,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         titleAddButton.setImageResource(R.drawable.baseline_playlist_add_24);
         titleAddButton.setScaleType(ImageView.ScaleType.CENTER);
         titleAddButton.setBackgroundDrawable(createGlassCircle());
-        titleAddButton.setColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN);
+        titleAddButton.setColorFilter(chromeColor(), PorterDuff.Mode.SRC_IN);
         titleAddButton.setContentDescription(LocaleController.getString(R.string.AudioAddToProfile));
         titleAddButton.setVisibility(isMyList() ? View.VISIBLE : View.GONE);
         titleAddButton.setOnClickListener(v -> onSubItemClick(8));
@@ -909,7 +963,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         outputButton.setImageResource(R.drawable.calls_menu_speaker_solar);
         outputButton.setScaleType(ImageView.ScaleType.CENTER);
         outputButton.setBackgroundDrawable(createGlassCircle());
-        outputButton.setColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN);
+        outputButton.setColorFilter(chromeColor(), PorterDuff.Mode.SRC_IN);
         outputButton.setContentDescription(LocaleController.getString(R.string.VoipSpeaker));
         outputButton.setOnClickListener(this::showAudioOutputPicker);
         playerLayout.addView(outputButton, LayoutHelper.createFrame(44, 44, Gravity.TOP | Gravity.LEFT, 24, 0, 0, 0));
@@ -918,7 +972,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         queueButton.setImageResource(R.drawable.baseline_queue_music_24);
         queueButton.setScaleType(ImageView.ScaleType.CENTER);
         queueButton.setBackgroundDrawable(createGlassCircle());
-        queueButton.setColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN);
+        queueButton.setColorFilter(chromeColor(), PorterDuff.Mode.SRC_IN);
         queueButton.setContentDescription(LocaleController.getString(R.string.AccDescrQueueList));
         queueButton.setOnClickListener(v -> toggleQueueVisible());
         playerLayout.addView(queueButton, LayoutHelper.createFrame(44, 44, Gravity.TOP | Gravity.LEFT, 0, 0, 24, 0));
@@ -926,7 +980,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         shuffleButton = new ImageView(context);
         shuffleButton.setImageResource(R.drawable.player_new_shuffle);
         shuffleButton.setScaleType(ImageView.ScaleType.CENTER);
-        shuffleButton.setColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN);
+        shuffleButton.setColorFilter(chromeColor(), PorterDuff.Mode.SRC_IN);
         shuffleButton.setBackgroundDrawable(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(24)));
         shuffleButton.setContentDescription(LocaleController.getString(R.string.ShuffleList));
         shuffleButton.setOnClickListener(v -> {
@@ -934,7 +988,6 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             listAdapter.notifyDataSetChanged();
             updateShuffleButton();
         });
-        playerLayout.addView(shuffleButton, LayoutHelper.createFrame(48, 48, Gravity.TOP | Gravity.LEFT, 0, 0, 0, 0));
 
         bottomView = new FrameLayout(context) {
             @Override
@@ -970,6 +1023,8 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                 }
             }
         };
+        // Tele iOS — shuffle lives in the controls row, never over the top close button
+        bottomView.addView(shuffleButton, LayoutHelper.createFrame(48, 48, Gravity.LEFT | Gravity.TOP));
 
         {
             final int s = 5;
@@ -2324,6 +2379,12 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
     @Override
     public void dismiss() {
+        if (activityStatusBarSaved) {
+            activityStatusBarSaved = false;
+            if (parentActivity instanceof Activity) {
+                AndroidUtilities.setLightStatusBar(parentActivity, activityStatusBarWasLight);
+            }
+        }
         super.dismiss();
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingDidReset);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingPlayStateChanged);
@@ -3088,14 +3149,6 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
     }
 
     /** Tele iOS — translucent glass circle behind the round player buttons. */
-    private static GradientDrawable createGlassCircle() {
-        GradientDrawable drawable = new GradientDrawable();
-        drawable.setShape(GradientDrawable.OVAL);
-        drawable.setColor(0x22FFFFFF);
-        drawable.setStroke(AndroidUtilities.dp(1), 0x1EFFFFFF);
-        return drawable;
-    }
-
     /** Tele iOS — reveal/hide the playlist by sliding the player card up. */
     private void toggleQueueVisible() {
         if (playerLayout == null) {
@@ -3139,55 +3192,21 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             return;
         }
 
+        // Tele iOS — player sheet menu: save to music, forward, share to other apps
         final ItemOptions o = ItemOptions.makeOptions(container, resourcesProvider, v, true);
-        ItemOptions o2 = buildSaveOptions(o, messageObject);
-        if (!isMyList()) {
-            o.addIf(!noforwards, R.drawable.msg_stories_save, getString(R.string.AudioSaveTo), () -> o.openSwipeback(o2));
-            if (!noforwards && o.getLast() != null)
-                o.getLast().setRightIcon(R.drawable.msg_arrowright);
-            o.addIf(noforwards, R.drawable.menu_download_round, getString(R.string.AudioSaveToMusicFolder), () -> {
-                o.dismiss();
-                saveToMusic(messageObject);
-            });
-            o.addGap();
-        }
-
+        o.add(R.drawable.menu_download_round, getString(R.string.SaveToMusic), () -> {
+            o.dismiss();
+            saveToMusic(messageObject);
+        });
+        o.addGap();
         o.addIf(!noforwards, R.drawable.msg_forward, getString(R.string.Forward), () -> {
             o.dismiss();
             onSubItemClick(1);
-        });
-        o.addIf(!noforwards && !BuildVars.TURBO_BASE && NaConfig.INSTANCE.getShowFastForward().Bool(), R.drawable.msg_forward, getString(R.string.FastForward), () -> {
-            o.dismiss();
-            showFastForwardAlert();
-        });
-        o.addIf(!noforwards, R.drawable.msg_forward_noquote, getString(R.string.NoQuoteForward), () -> {
-            o.dismiss();
-            forward(messageObject, true);
         });
         o.add(R.drawable.msg_shareout, getString(R.string.ShareFile), () -> {
             o.dismiss();
             onSubItemClick(2);
         });
-        o.addIf(messageObject.getId() > 0, R.drawable.msg_message, getString(R.string.ShowInChat), () -> {
-            o.dismiss();
-            onSubItemClick(4);
-        });
-        if (castAvailable) {
-            castItem = o.add();
-            castItem.setTextAndIcon(getString(R.string.VideoPlayerChromecast), R.drawable.menu_video_chromecast);
-            castItem.setOnClickListener(v2 -> {
-                o.dismiss();
-                onSubItemClick(6);
-            });
-            AndroidUtilities.removeFromParent(castItemButton);
-            castItem.addView(castItemButton, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-            updateColors();
-        }
-        o.addIf(isMyList(), R.drawable.msg_delete, getString(R.string.ProfilePlaylistRemoveFromProfile), true, () -> {
-            o.dismiss();
-            onSubItemClick(7);
-        });
-        o.setTranslationY(dp(64));
         o.show();
     }
 
@@ -3402,7 +3421,16 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
     public void show() {
         super.show();
         instance = this;
+        // keep the activity behind in the same status bar appearance: MIUI renders the icons twice otherwise
+        if (parentActivity instanceof Activity) {
+            activityStatusBarSaved = true;
+            activityStatusBarWasLight = (parentActivity.getWindow().getDecorView().getSystemUiVisibility() & View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR) != 0;
+            AndroidUtilities.setLightStatusBar(parentActivity, lightSurface);
+        }
     }
+
+    private boolean activityStatusBarSaved;
+    private boolean activityStatusBarWasLight;
 
     private void showFastForwardAlert() {
         showFastForwardAlert(MediaController.getInstance().getPlayingMessageObject());
