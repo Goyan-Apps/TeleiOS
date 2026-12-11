@@ -16151,33 +16151,6 @@ public class ChatActivity extends BaseFragment implements
     }
 
     // This method is used to forward messages to Saved Messages, or to multi Dialogs
-    // Tele iOS — beside-bubble bookmark button: forward this exact message to Saved
-    // Messages with the native forwarding path (same as the Add to Saved Messages
-    // quick action), no picker, no dialog, no confirmation screen. The filled
-    // bookmark state is recorded later, when the server confirms the forwarded
-    // copy (see onSavedMessagesForwardConfirmed) — never on a failed forward.
-    @Override
-    public void didPressBookmarkToSaved(ChatMessageCell cell) {
-        MessageObject messageObject = cell == null ? null : cell.getMessageObject();
-        if (messageObject == null || !messageObject.isSent() || messageObject.isSponsored() || noforwards || !messageObject.canForwardMessage()) {
-            return;
-        }
-        long savedDialogId = getUserConfig().getClientUserId();
-        if (messageObject.getDialogId() == savedDialogId) {
-            return;
-        }
-        String key = messageObject.getDialogId() + "_" + messageObject.getId();
-        if (pendingSavedMessagesFwd.containsKey(key)) {
-            return; // duplicate tap while the forward is in flight
-        }
-        pendingSavedMessagesFwd.put(key, messageObject);
-        AndroidUtilities.runOnUIThread(() -> pendingSavedMessagesFwd.remove(key), 60000);
-        ArrayList<MessageObject> messages = new ArrayList<>();
-        messages.add(messageObject);
-        forwardMessages(messages, false, false, true, 0, savedDialogId, 0);
-        undoView.showWithAction(savedDialogId, UndoView.ACTION_FWD_MESSAGES, 1);
-    }
-
     // Tele iOS — a message forwarded to Saved Messages was confirmed by the server;
     // match it back to the original message the beside-bubble bookmark button was
     // tapped on (by the forwarded-from header) and only then record the saved state
@@ -42911,6 +42884,42 @@ public class ChatActivity extends BaseFragment implements
             );
 
             return bulletin.allowBlur().show(bulletin.getLayout() instanceof Bulletin.LottieLayoutWithReactions);
+        }
+
+        // Tele iOS — beside-bubble bookmark button: forward this exact message to
+        // Saved Messages with the native forwarding path (same as the Add to Saved
+        // Messages quick action), no picker, no dialog, no confirmation screen.
+        // The filled bookmark state is recorded later, when the server confirms
+        // the forwarded copy (see onSavedMessagesForwardConfirmed) - never on a
+        // failed forward.
+        @Override
+        public void didPressBookmarkToSaved(ChatMessageCell cell) {
+            MessageObject messageObject = cell == null ? null : cell.getMessageObject();
+            if (messageObject == null || !messageObject.isSent() || messageObject.isSponsored() || messageObject.isOutOwner()) {
+                return;
+            }
+            if (getMessagesController().isFrozen()) {
+                AccountFrozenAlert.show(currentAccount);
+                return;
+            }
+            boolean noforwards = (currentChat != null && getMessagesController().isChatNoForwards(currentChat)) || messageObject.messageOwner.noforwards;
+            if (noforwards || !messageObject.canForwardMessage()) {
+                return;
+            }
+            long savedDialogId = getUserConfig().getClientUserId();
+            if (messageObject.getDialogId() == savedDialogId) {
+                return;
+            }
+            String key = messageObject.getDialogId() + "_" + messageObject.getId();
+            if (pendingSavedMessagesFwd.containsKey(key)) {
+                return; // duplicate tap while the forward is in flight
+            }
+            pendingSavedMessagesFwd.put(key, messageObject);
+            AndroidUtilities.runOnUIThread(() -> pendingSavedMessagesFwd.remove(key), 60000);
+            ArrayList<MessageObject> messages = new ArrayList<>();
+            messages.add(messageObject);
+            forwardMessages(messages, false, false, true, 0, savedDialogId, 0);
+            undoView.showWithAction(savedDialogId, UndoView.ACTION_FWD_MESSAGES, 1);
         }
 
         @Override
