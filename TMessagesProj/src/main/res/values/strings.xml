@@ -1316,6 +1316,8 @@
     <string name="SaveToDownloads">Save to downloads</string>
     <string name="SaveToGIFs">Save to GIFs</string>
     <string name="SaveToMusic">Save to music</string>
+    <string name="IosBookmarkButton">Bookmark button (send to Saved Messages)</string>
+    <string name="IosMediaSizePill">Show media size on thumbnails</string>
     <string name="ShareFile">Share</string>
     <string name="ApplyLocalizationFile">Apply localization file</string>
     <string name="ApplyThemeFile">Apply theme file</string>

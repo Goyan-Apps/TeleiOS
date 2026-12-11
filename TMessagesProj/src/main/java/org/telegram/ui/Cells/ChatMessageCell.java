@@ -1625,6 +1625,15 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     boolean drawSummarizeButton;
     private boolean summarizeButtonPressed;
     private int pressedSideButton;
+    // Tele iOS — bookmark quick action and the media size capsule
+    private boolean drawBookmarkButton;
+    private boolean bookmarkPressed;
+    private float bookmarkButtonX, bookmarkButtonY;
+    private Drawable bookmarkIcon;
+    private int bookmarkIconLastColor;
+    private Paint mediaSizePillTextPaint;
+    private Paint mediaSizePillBgPaint;
+    private int mediaSizePillLastColor;
     private boolean inQuickShareMode;
     private Path sideButtonPath1, sideButtonPath2;
     private float[] sideButtonPathCorners1, sideButtonPathCorners2;
@@ -4688,6 +4697,17 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         result = true;
                     } else if (
                         sideButtonVisible &&
+                        drawBookmarkButton &&
+                        x >= bookmarkButtonX - dp(6) && x <= bookmarkButtonX + dp(38) &&
+                        y >= bookmarkButtonY - dp(6) && y <= bookmarkButtonY + dp(36)
+                    ) {
+                        if (currentMessageObject.isSent()) {
+                            bookmarkPressed = true;
+                        }
+                        result = true;
+                        invalidate();
+                    } else if (
+                        sideButtonVisible &&
                         drawSideButton != 0 &&
                         x >= sideStartX - dp(24) && x <= sideStartX + dp(40) &&
                         y >= sideStartY - dp(drawSummarizeButton ? 6 : 24) && y <= sideStartY + dp(38 + (drawSideButton == 3 && commentLayout != null ? 18 : 0) + (drawSideButton2 == SIDE_BUTTON_SPONSORED_MORE ? 38 : 0))
@@ -4828,6 +4848,15 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                             }
                         }
                     }
+                } else if (bookmarkPressed) {
+                    if (event.getAction() == MotionEvent.ACTION_UP) {
+                        playSoundEffect(SoundEffectConstants.CLICK);
+                        bookmarkToSavedMessages();
+                        bookmarkPressed = false;
+                    } else if (event.getAction() == MotionEvent.ACTION_CANCEL) {
+                        bookmarkPressed = false;
+                    }
+                    invalidate();
                 } else if (sideButtonPressed) {
                     if (event.getAction() == MotionEvent.ACTION_UP) {
                         playSoundEffect(SoundEffectConstants.CLICK);
@@ -5191,6 +5220,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
             if (lastTime != duration) {
                 String str = AndroidUtilities.formatShortDuration((int) duration);
+                if (NaConfig.INSTANCE.getIosMediaSizePill().Bool()) {
+                    TLRPC.Document videoDoc = currentMessageObject.getDocument();
+                    if (videoDoc != null && videoDoc.size > 0) {
+                        str = String.format("%s, %s", str, AndroidUtilities.formatFileSize(videoDoc.size));
+                    }
+                }
                 infoWidth = (int) Math.ceil(Theme.chat_infoPaint.measureText(str));
                 infoLayout = new StaticLayout(str, Theme.chat_infoPaint, infoWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false);
                 lastTime = duration;
@@ -6528,6 +6563,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
             } else if (messageObject.searchType == ChatActivity.SEARCH_PUBLIC_POSTS) {
                 drawSideButton = checkNeedDrawShareButton(messageObject) ? 2 : 0;
+                drawBookmarkButton = drawSideButton == 2 && NaConfig.INSTANCE.getIosBookmarkButton().Bool();
             } else if (messageObject.searchType == ChatActivity.SEARCH_MY_MESSAGES) {
                 drawSideButton = 0;
             } else if (MessagesController.getInstance(currentAccount).isPeerNoForwards(messageObject.getDialogId()) || (messageObject.messageOwner != null && messageObject.messageOwner.noforwards)) {
@@ -17994,6 +18030,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             canvas.restoreToCount(restoreToSponosoredAlpha);
         }
 
+        // Tele iOS — media size capsule on the thumbnail
+        drawMediaSizePill(canvas);
+
         canvas.restoreToCount(restore);
 
         if (shouldTranslucentDeleted() && ayuDeleted) {
@@ -19429,6 +19468,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 drawable.draw(canvas);
             }
 
+            if (drawBookmarkButton) {
+                drawBookmarkButton(canvas);
+            }
+
             if (restoreToSponosoredAlpha != -1) {
                 canvas.restoreToCount(restoreToSponosoredAlpha);
             }
@@ -19437,6 +19480,125 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     private SummaryIcon summarizeIcon;
     private int summarizeIconLastColor;
+    private void drawBookmarkButton(Canvas canvas) {
+        bookmarkButtonX = sideStartX;
+        bookmarkButtonY = sideStartY - dp(40);
+        rect.set(bookmarkButtonX, bookmarkButtonY, bookmarkButtonX + dp(32), bookmarkButtonY + dp(32));
+        applyServiceShaderMatrix();
+        canvas.drawRoundRect(rect, dp(16), dp(16), getThemedPaint(bookmarkPressed ? Theme.key_paint_chatActionBackgroundSelected : Theme.key_paint_chatActionBackground));
+        if (hasGradientService()) {
+            canvas.drawRoundRect(rect, dp(16), dp(16), Theme.chat_actionBackgroundGradientDarkenPaint);
+        }
+        if (bookmarkIcon == null) {
+            bookmarkIcon = getContext().getResources().getDrawable(R.drawable.msg_stories_save).mutate();
+        }
+        final int color = getThemedColor(Theme.key_chat_serviceText);
+        if (bookmarkIconLastColor != color) {
+            bookmarkIconLastColor = color;
+            bookmarkIcon.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+        }
+        setDrawableBounds(bookmarkIcon, bookmarkButtonX + dp(16) - bookmarkIcon.getIntrinsicWidth() / 2f, bookmarkButtonY + dp(16) - bookmarkIcon.getIntrinsicHeight() / 2f);
+        bookmarkIcon.draw(canvas);
+    }
+
+    // Tele iOS — direct bookmark: forward the message or the whole album to Saved Messages
+    private void bookmarkToSavedMessages() {
+        try {
+            MessageObject messageObject = currentMessageObject;
+            if (messageObject == null || !messageObject.isSent()) {
+                return;
+            }
+            int account = UserConfig.selectedAccount;
+            long savedDialogId = UserConfig.getInstance(account).getClientUserId();
+            ArrayList<MessageObject> messageObjects = new ArrayList<>();
+            if (messageObject.getGroupId() != 0 && currentMessagesGroup != null && !currentMessagesGroup.messages.isEmpty()) {
+                for (int a = currentMessagesGroup.messages.size() - 1; a >= 0; a--) {
+                    MessageObject m = currentMessagesGroup.messages.get(a);
+                    if (m != null && m.isSent()) {
+                        messageObjects.add(m);
+                    }
+                }
+            } else {
+                messageObjects.add(messageObject);
+            }
+            if (!messageObjects.isEmpty()) {
+                SendMessagesHelper.getInstance(account).sendMessage(messageObjects, savedDialogId, false, false, true, 0, 0);
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    // Tele iOS — real media size for the capsule
+    private long getMediaSizeForPill(MessageObject mo) {
+        if (mo == null) {
+            return 0;
+        }
+        TLRPC.Document document = mo.getDocument();
+        if (document != null && document.size > 0) {
+            return document.size;
+        }
+        TLRPC.Photo photo = mo.getPhoto();
+        if (photo != null) {
+            long best = 0;
+            for (int a = 0; a < photo.sizes.size(); a++) {
+                TLRPC.PhotoSize size = photo.sizes.get(a);
+                best = Math.max(best, size.size);
+                if (size instanceof TLRPC.TL_photoSizeProgressive) {
+                    for (int b = 0; b < size.sizes.size(); b++) {
+                        best = Math.max(best, size.sizes.get(b));
+                    }
+                }
+            }
+            return best;
+        }
+        return 0;
+    }
+
+    // Tele iOS — translucent size capsule at the thumbnail's top-left
+    private void drawMediaSizePill(Canvas canvas) {
+        if (currentMessageObject == null || !NaConfig.INSTANCE.getIosMediaSizePill().Bool()) {
+            return;
+        }
+        boolean albumSlide = currentMessageObject.getGroupId() != 0;
+        boolean isVideo = currentMessageObject.isVideo();
+        boolean isPhoto = currentMessageObject.isPhoto() || currentMessageObject.isGif();
+        if (isVideo && !albumSlide) {
+            return; // single videos already show size and duration
+        }
+        if (!isPhoto && !(isVideo && albumSlide)) {
+            return;
+        }
+        if (photoImage.getImageWidth() <= 0 || (!photoImage.hasImage() && !photoImage.hasThumb())) {
+            return;
+        }
+        long size = getMediaSizeForPill(currentMessageObject);
+        if (size <= 0) {
+            return;
+        }
+        String text = AndroidUtilities.formatFileSize(size);
+        final int color = getThemedColor(Theme.key_chat_serviceText);
+        if (mediaSizePillTextPaint == null) {
+            mediaSizePillTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            mediaSizePillTextPaint.setTextSize(AndroidUtilities.dp(12));
+            mediaSizePillTextPaint.setTypeface(AndroidUtilities.bold());
+            mediaSizePillBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        }
+        if (mediaSizePillLastColor != color) {
+            mediaSizePillLastColor = color;
+            mediaSizePillTextPaint.setColor(color);
+        }
+        mediaSizePillBgPaint.setColor(0x66000000);
+        float tw = mediaSizePillTextPaint.measureText(text);
+        float x = photoImage.getImageX() + AndroidUtilities.dp(6);
+        float y = photoImage.getImageY() + AndroidUtilities.dp(6);
+        float pillH = AndroidUtilities.dp(22);
+        float pillW = tw + AndroidUtilities.dp(14);
+        rect.set(x, y, x + pillW, y + pillH);
+        canvas.drawRoundRect(rect, AndroidUtilities.dp(11), AndroidUtilities.dp(11), mediaSizePillBgPaint);
+        canvas.drawText(text, x + AndroidUtilities.dp(7), y + pillH / 2f - (mediaSizePillTextPaint.descent() + mediaSizePillTextPaint.ascent()) / 2f, mediaSizePillTextPaint);
+    }
+
     public void drawSummarizeButton(Canvas canvas) {
         summarizeButtonX = sideStartX;
         summarizeButtonY = getPaddingTop() + dp(8);

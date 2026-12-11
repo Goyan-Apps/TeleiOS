@@ -161,6 +161,18 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val iosBookmarkButton =
+        addConfig(
+            "IosBookmarkButton",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val iosMediaSizePill =
+        addConfig(
+            "IosMediaSizePill",
+            ConfigItem.configTypeBool,
+            true
+        )
     val showRepeatAsCopy =
         addConfig(
             "RepeatAsCopy",

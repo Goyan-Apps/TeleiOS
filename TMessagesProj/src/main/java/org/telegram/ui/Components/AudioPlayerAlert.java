@@ -460,9 +460,9 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
                 int contentSize;
                 int padding;
-                // Tele iOS — full-screen player card: the player fills ~94% of the sheet
-                // height; the playlist slides up behind it via the queue button
-                int playerHeight = (int) (availableHeight * 0.94f);
+                // Tele iOS — the card covers the whole screen so the chat's top strip
+                // (date pill, header) never collides with the system status bar
+                int playerHeight = availableHeight;
                 FrameLayout.LayoutParams playerLp = (FrameLayout.LayoutParams) playerLayout.getLayoutParams();
                 if (playerLp.height != playerHeight) {
                     playerLp.height = playerHeight;
@@ -3597,6 +3597,8 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             super(context);
             for (int i = 0; i < 2; i++) {
                 imageViews[i] = new BackupImageView(context);
+                // Tele iOS — always show the complete artwork, never crop it
+                imageViews[i].getImageReceiver().setAspectFit(true);
                 final int index = i;
                 imageViews[i].getImageReceiver().setDelegate((imageReceiver, set, thumb, memCache) -> {
                     if (index == activeIndex) {

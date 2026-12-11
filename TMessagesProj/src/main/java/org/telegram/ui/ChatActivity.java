@@ -35186,17 +35186,28 @@ public class ChatActivity extends BaseFragment implements
             int minY = (int) (chatListView.getY() + dp(24));
             int maxY = totalHeight - height - dp(8);
             if (height < totalHeight) {
-                popupY = (int) (chatListView.getY() + v.getTop() + y);
-                if (isInsideContainer) {
-                    int[] location = new int[2];
-                    v.getLocationInWindow(location);
-                    popupY = (int) (location[1] + y);
+                // Tele iOS — the context menu never covers the message bubble: it opens
+                // above the bubble when it fits, otherwise below it; only when neither
+                // side fits does it fall back to the classic touch-anchored position
+                int bubbleTop = (int) (chatListView.getY() + v.getTop() + v.getBackgroundDrawableTop());
+                int bubbleBottom = (int) (chatListView.getY() + v.getTop() + v.getBackgroundDrawableBottom());
+                if (bubbleTop - height - dp(10) >= minY) {
+                    popupY = bubbleTop - height - dp(6);
+                } else if (bubbleBottom + height + dp(10) <= maxY) {
+                    popupY = bubbleBottom + dp(6);
+                } else {
+                    popupY = (int) (chatListView.getY() + v.getTop() + y);
+                    if (isInsideContainer) {
+                        int[] location = new int[2];
+                        v.getLocationInWindow(location);
+                        popupY = (int) (location[1] + y);
 
-                    chatListView.getLocationInWindow(location);
-                    minY = dp(24);
-                    maxY = Math.min(location[1] + chatListView.getMeasuredHeight(), AndroidUtilities.displaySize.y) - dp(8) - height;
-                } else if (height - backgroundPaddings.top - backgroundPaddings.bottom > AndroidUtilities.dp(240)) {
-                    popupY += AndroidUtilities.dp(240) - height;
+                        chatListView.getLocationInWindow(location);
+                        minY = dp(24);
+                        maxY = Math.min(location[1] + chatListView.getMeasuredHeight(), AndroidUtilities.displaySize.y) - dp(8) - height;
+                    } else if (height - backgroundPaddings.top - backgroundPaddings.bottom > AndroidUtilities.dp(240)) {
+                        popupY += AndroidUtilities.dp(240) - height;
+                    }
                 }
                 popupY = Utilities.clamp(popupY, maxY, minY);
             } else {
