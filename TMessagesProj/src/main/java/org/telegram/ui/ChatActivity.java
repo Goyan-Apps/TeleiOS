@@ -35189,8 +35189,14 @@ public class ChatActivity extends BaseFragment implements
                 // Tele iOS — the context menu never covers the message bubble: it opens
                 // above the bubble when it fits, otherwise below it; only when neither
                 // side fits does it fall back to the classic touch-anchored position
-                int bubbleTop = (int) (chatListView.getY() + v.getTop() + v.getBackgroundDrawableTop());
-                int bubbleBottom = (int) (chatListView.getY() + v.getTop() + v.getBackgroundDrawableBottom());
+                int bubbleTop, bubbleBottom;
+                if (v instanceof org.telegram.ui.Cells.ChatMessageCell) {
+                    org.telegram.ui.Cells.ChatMessageCell cell = (org.telegram.ui.Cells.ChatMessageCell) v;
+                    bubbleTop = (int) (chatListView.getY() + v.getTop() + cell.getBackgroundDrawableTop());
+                    bubbleBottom = (int) (chatListView.getY() + v.getTop() + cell.getBackgroundDrawableBottom());
+                } else {
+                    bubbleTop = bubbleBottom = (int) (chatListView.getY() + v.getTop() + y);
+                }
                 if (bubbleTop - height - dp(10) >= minY) {
                     popupY = bubbleTop - height - dp(6);
                 } else if (bubbleBottom + height + dp(10) <= maxY) {
