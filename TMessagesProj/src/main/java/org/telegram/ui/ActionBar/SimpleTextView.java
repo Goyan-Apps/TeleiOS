@@ -81,6 +81,12 @@ public class SimpleTextView extends View implements Drawable.Callback {
     private Drawable wrapBackgroundDrawable;
 
     private boolean scrollNonFitText;
+    // Tele iOS — clipped ping-pong marquee for the fixed header capsule: the text
+    // scrolls smoothly to the end, pauses, scrolls back, pauses and repeats; a
+    // single copy is drawn, strictly clipped to the view bounds, and the resting
+    // position is always exactly centered.
+    private boolean scrollPingPong;
+    private boolean scrollPingPongBack;
     private boolean textDoesNotFit;
     private float scrollingOffset;
     private long lastUpdateTime;
@@ -234,6 +240,21 @@ public class SimpleTextView extends View implements Drawable.Callback {
         updateFadePaints();
         requestLayout();
         checkUi_layerType();
+    }
+
+    /** Tele iOS — enables the clipped ping-pong marquee instead of the loop ticker. */
+    public void setScrollPingPong(boolean value) {
+        if (scrollPingPong == value) {
+            return;
+        }
+        scrollPingPong = value;
+        scrollPingPongBack = false;
+        scrollingOffset = 0;
+        currentScrollDelay = SCROLL_DELAY_MS;
+        updateFadePaints();
+        checkUi_layerType();
+        recreateLayoutMaybe();
+        invalidate();
     }
 
     public void setEllipsizeByGradient(boolean value) {
@@ -448,16 +469,16 @@ public class SimpleTextView extends View implements Drawable.Callback {
                             } else {
                                 part = "…";
                             }
-                            firstLineLayout = new StaticLayout(string, 0, string.length(), textPaint, scrollNonFitText ? dp(2000) : width + dp(8), getAlignment(), 1.0f, 0.0f, false);
-                            layout = new StaticLayout(substr, 0, substr.length(), textPaint, scrollNonFitText ? dp(2000) : width + dp(8), getAlignment(), 1.0f, 0.0f, false);
+                            firstLineLayout = new StaticLayout(string, 0, string.length(), textPaint, scrollNonFitText && !scrollPingPong ? dp(2000) : width + dp(8), getAlignment(), 1.0f, 0.0f, false);
+                            layout = new StaticLayout(substr, 0, substr.length(), textPaint, scrollNonFitText && !scrollPingPong ? dp(2000) : width + dp(8), getAlignment(), 1.0f, 0.0f, false);
                             if (layout.getLineLeft(0) != 0) {
                                 part = "\u200F" + part;
                             }
-                            partLayout = new StaticLayout(part, 0, part.length(), textPaint, scrollNonFitText ? dp(2000) : width + dp(8), getAlignment(), 1.0f, 0.0f, false);
+                            partLayout = new StaticLayout(part, 0, part.length(), textPaint, scrollNonFitText && !scrollPingPong ? dp(2000) : width + dp(8), getAlignment(), 1.0f, 0.0f, false);
                             fullLayout = StaticLayoutEx.createStaticLayout(full, textPaint, width + dp(8) + fullLayoutAdditionalWidth, getAlignment(), 1.0f, 0.0f, false, TextUtils.TruncateAt.END, width + fullLayoutAdditionalWidth, fullTextMaxLines, false);
                         }
                     } else {
-                        layout = new StaticLayout(string, 0, string.length(), textPaint, scrollNonFitText || ellipsizeByGradient ? dp(2000) : width + dp(8), getAlignment(), 1.0f, 0.0f, false);
+                        layout = new StaticLayout(string, 0, string.length(), textPaint, (scrollNonFitText && !scrollPingPong) || ellipsizeByGradient ? dp(2000) : width + dp(8), getAlignment(), 1.0f, 0.0f, false);
                         fullLayout = null;
                         partLayout = null;
                         firstLineLayout = null;
@@ -475,7 +496,7 @@ public class SimpleTextView extends View implements Drawable.Callback {
                         calcOffset(width);
                         return false;
                     }*/
-                    layout = new StaticLayout(string, 0, string.length(), textPaint, scrollNonFitText || ellipsizeByGradient ? dp(2000) : width + dp(8), getAlignment(), 1.0f, 0.0f, false);
+                    layout = new StaticLayout(string, 0, string.length(), textPaint, (scrollNonFitText && !scrollPingPong) || ellipsizeByGradient ? dp(2000) : width + dp(8), getAlignment(), 1.0f, 0.0f, false);
                 }
 
                 spoilersPool.addAll(spoilers);
@@ -716,6 +737,7 @@ public class SimpleTextView extends View implements Drawable.Callback {
 
     public void resetScrolling() {
         scrollingOffset = 0;
+        scrollPingPongBack = false;
         checkUi_layerType();
     }
 
@@ -840,7 +862,11 @@ public class SimpleTextView extends View implements Drawable.Callback {
     }
 
     private void checkUi_layerType() {
-        final boolean fade = scrollNonFitText && (textDoesNotFit || scrollingOffset != 0);
+        boolean fade = (scrollNonFitText || scrollPingPong) && (textDoesNotFit || scrollingOffset != 0);
+        if (!fade && scrollPingPong) {
+            // the text fits but text + inline drawables overflow the capsule — still marquee
+            fade = pingPongMaxScroll() > 0;
+        }
         final boolean needHardwareLayer = fade || ellipsizeByGradient;
         final int layerType = needHardwareLayer ? LAYER_TYPE_HARDWARE : LAYER_TYPE_NONE;
         if (getLayerType() != layerType) {
@@ -855,6 +881,14 @@ public class SimpleTextView extends View implements Drawable.Callback {
         int textOffsetX = 0;
         layoutX = 0;
         layoutY = 0;
+
+        if (scrollPingPong && layout != null) {
+            // Tele iOS — dedicated clipped ping-pong path: a single text copy, strictly
+            // inside the view bounds (the capsule), centered whenever it fits
+            drawPingPongMarquee(canvas);
+            updateScrollAnimation();
+            return;
+        }
 
         boolean fade = scrollNonFitText && (textDoesNotFit || scrollingOffset != 0);
         totalWidth = textWidth;
@@ -1234,7 +1268,131 @@ public class SimpleTextView extends View implements Drawable.Callback {
             eff.draw(canvas);
     }
 
+    /** Total width of the marquee strip: left drawable + text + right drawable(s). */
+    private int pingPongContentWidth() {
+        int w = 0;
+        if (leftDrawable != null && !leftDrawableOutside) {
+            w += leftDrawable.getIntrinsicWidth() + drawablePadding;
+        }
+        w += textWidth;
+        if (rightDrawable != null && !rightDrawableHidden && !rightDrawableOutside && !rightDrawableInside && rightDrawableScale > 0) {
+            w += (int) (rightDrawable.getIntrinsicWidth() * rightDrawableScale) + drawablePadding;
+        }
+        if (rightDrawable2 != null && !rightDrawableHidden && !rightDrawableOutside && !rightDrawableInside && rightDrawableScale > 0) {
+            w += (int) (rightDrawable2.getIntrinsicWidth() * rightDrawableScale) + drawablePadding;
+        }
+        return w;
+    }
+
+    private int pingPongMaxScroll() {
+        final int innerW = getMaxTextWidth() - getPaddingLeft() - getPaddingRight();
+        return Math.max(0, pingPongContentWidth() - innerW);
+    }
+
+    /**
+     * Tele iOS — marquee drawn strictly inside the view bounds: a single copy of the
+     * text (+ its inline drawables), centered when it fits, ping-pong scrolling when
+     * it overflows. Nothing is ever painted outside the view, so nothing leaks past
+     * the header capsule.
+     */
+    private void drawPingPongMarquee(Canvas canvas) {
+        final int innerW = getMaxTextWidth() - getPaddingLeft() - getPaddingRight();
+        final int contentW = pingPongContentWidth();
+        final float base = getPaddingLeft() + (innerW - contentW) / 2f - scrollingOffset;
+
+        canvas.save();
+        canvas.clipRect(0, 0, getMeasuredWidth(), getMeasuredHeight());
+        Emoji.emojiDrawingUseAlpha = usaAlphaForEmoji;
+
+        int cursor = (int) base;
+        if (leftDrawable != null && !leftDrawableOutside) {
+            int dw = leftDrawable.getIntrinsicWidth();
+            int y = (gravity & Gravity.VERTICAL_GRAVITY_MASK) == Gravity.CENTER_VERTICAL
+                ? (getMeasuredHeight() - leftDrawable.getIntrinsicHeight()) / 2 + leftDrawableTopPadding
+                : getPaddingTop() + (textHeight - leftDrawable.getIntrinsicHeight()) / 2 + leftDrawableTopPadding;
+            leftDrawable.setBounds(cursor, y, cursor + dw, y + leftDrawable.getIntrinsicHeight());
+            leftDrawable.draw(canvas);
+            cursor += dw + drawablePadding;
+        }
+        canvas.save();
+        canvas.translate(cursor - layout.getLineLeft(0), offsetY);
+        drawLayout(canvas);
+        canvas.restore();
+        cursor += textWidth;
+        if (rightDrawable != null && !rightDrawableHidden && !rightDrawableOutside && !rightDrawableInside && rightDrawableScale > 0) {
+            int dw = (int) (rightDrawable.getIntrinsicWidth() * rightDrawableScale);
+            int dh = (int) (rightDrawable.getIntrinsicHeight() * rightDrawableScale);
+            int y = (gravity & Gravity.VERTICAL_GRAVITY_MASK) == Gravity.CENTER_VERTICAL
+                ? (getMeasuredHeight() - dh) / 2 + rightDrawableTopPadding
+                : getPaddingTop() + (textHeight - dh) / 2 + rightDrawableTopPadding;
+            rightDrawable.setBounds(cursor, y, cursor + dw, y + dh);
+            rightDrawableX = cursor + (dw >> 1);
+            rightDrawableY = y + (dh >> 1);
+            rightDrawable.draw(canvas);
+            cursor += dw + drawablePadding;
+        }
+        if (rightDrawable2 != null && !rightDrawableHidden && !rightDrawableOutside && !rightDrawableInside && rightDrawableScale > 0) {
+            int dw = (int) (rightDrawable2.getIntrinsicWidth() * rightDrawableScale);
+            int dh = (int) (rightDrawable2.getIntrinsicHeight() * rightDrawableScale);
+            int y = (gravity & Gravity.VERTICAL_GRAVITY_MASK) == Gravity.CENTER_VERTICAL
+                ? (getMeasuredHeight() - dh) / 2 + rightDrawableTopPadding
+                : getPaddingTop() + (textHeight - dh) / 2 + rightDrawableTopPadding;
+            rightDrawable2.setBounds(cursor, y, cursor + dw, y + dh);
+            rightDrawable2.draw(canvas);
+        }
+
+        // soft iOS-style edge fades only while actually scrolled away from that edge
+        final int maxScroll = Math.max(0, contentW - innerW);
+        if (fadePaint != null && scrollingOffset > 0.5f) {
+            fadePaint.setAlpha((int) (255 * Math.min(1f, scrollingOffset / dp(10))));
+            canvas.drawRect(0, 0, dp(6), getMeasuredHeight(), fadePaint);
+        }
+        if (fadePaintBack != null && scrollingOffset < maxScroll - 0.5f) {
+            fadePaintBack.setAlpha((int) (255 * Math.min(1f, (maxScroll - scrollingOffset) / dp(10))));
+            canvas.save();
+            canvas.translate(getMeasuredWidth() - dp(6), 0);
+            canvas.drawRect(0, 0, dp(6), getMeasuredHeight(), fadePaintBack);
+            canvas.restore();
+        }
+        canvas.restore();
+    }
+
     private void updateScrollAnimation() {
+        if (scrollPingPong) {
+            final int maxScroll = pingPongMaxScroll();
+            if (maxScroll <= 0 && scrollingOffset == 0) {
+                return; // text fits: static centered, no animation
+            }
+            long newUpdateTime = SystemClock.elapsedRealtime();
+            long dt = Math.min(17, newUpdateTime - lastUpdateTime);
+            lastUpdateTime = newUpdateTime;
+            if (maxScroll <= 0) {
+                // the text got shorter: settle back to the exact center
+                scrollingOffset = 0;
+                scrollPingPongBack = false;
+            } else if (currentScrollDelay > 0) {
+                currentScrollDelay -= dt;
+            } else {
+                // ease in/out near both edges, constant cruise speed in the middle
+                float edgeDist = scrollPingPongBack ? maxScroll - scrollingOffset : Math.min(scrollingOffset, maxScroll - scrollingOffset);
+                float factor = Math.min(1f, edgeDist / dp(SCROLL_SLOWDOWN_PX));
+                float pixelsPerSecond = dp(PIXELS_PER_SECOND_SLOW) + (dp(PIXELS_PER_SECOND) - dp(PIXELS_PER_SECOND_SLOW)) * factor;
+                float next = scrollingOffset + (scrollPingPongBack ? -1f : 1f) * (dt / 1000.0f) * pixelsPerSecond;
+                if (next >= maxScroll) {
+                    next = maxScroll;
+                    scrollPingPongBack = true;
+                    currentScrollDelay = SCROLL_DELAY_MS;
+                } else if (next <= 0) {
+                    next = 0;
+                    scrollPingPongBack = false;
+                    currentScrollDelay = SCROLL_DELAY_MS;
+                }
+                scrollingOffset = next;
+                checkUi_layerType();
+            }
+            invalidate();
+            return;
+        }
         if (!scrollNonFitText || !textDoesNotFit && scrollingOffset == 0) {
             return;
         }

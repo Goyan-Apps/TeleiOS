@@ -600,6 +600,9 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         iosHeaderMode = enabled;
         if (titleTextView != null) {
             titleTextView.setScrollNonFitText(enabled);
+            // Tele iOS — clipped ping-pong marquee: one copy, strictly inside the
+            // capsule, pausing at both ends and resting exactly centered
+            titleTextView.setScrollPingPong(enabled);
             titleTextView.setRightDrawableOutside(false);
             titleTextView.setGravity(enabled ? Gravity.CENTER_HORIZONTAL : Gravity.LEFT);
         }
@@ -973,19 +976,45 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         int l = leftPadding + (avatarImageView.getVisibility() == VISIBLE && !isCentered() ? dp(glassMode ? 49.66f : 55) : (isCentered() ? iosCapsuleStart + dp(10) : dp(glassMode ? 13 : 1))) + (isCentered() ? 0 : rightAvatarPadding);
         if (isPreviewMode() && isCentered()) {
             l += dp(AndroidUtilities.isTablet() ? 80 : 72) / 2;
-        } else if (isCentered()) {
-            l += dp(6);
         }
         SimpleTextView titleTextLargerCopyView = this.titleTextLargerCopyView.get();
-        if (getSubtitleTextView().getVisibility() != GONE) {
-            titleTextView.layout(l, viewTop + dp(1.66f) - titleTextView.getPaddingTop(), l + titleTextView.getMeasuredWidth(), viewTop + titleTextView.getTextHeight() + dp(1.66f) - titleTextView.getPaddingTop() + titleTextView.getPaddingBottom());
+        if (isCentered()) {
+            // Tele iOS — center the name/status block on the capsule's TRUE geometric
+            // center: the text view starts 10dp inside the capsule and is measured at
+            // capsuleWidth - 20dp (symmetric 10dp insets), and the row gap is fixed,
+            // so a fitted name is dead-center and an overlong one scrolls symmetrically
+            final int capsuleCenterY = actionBar != null ? actionBar.getIosCapsuleCenterY() : viewTop + dp(24);
+            final int titleH = titleTextView.getTextHeight();
+            final boolean subVisible = getSubtitleTextView().getVisibility() != GONE;
+            final int subH = subVisible ? getSubtitleTextView().getTextHeight() : 0;
+            final int gap = dp(3);
+            final int blockH = titleH + (subVisible ? gap + subH : 0);
+            final int titleTop = capsuleCenterY - blockH / 2;
+            final int subTop = titleTop + titleH + gap;
+            titleTextView.layout(l, titleTop - titleTextView.getPaddingTop(), l + titleTextView.getMeasuredWidth(), titleTop + titleH + titleTextView.getPaddingBottom());
             if (titleTextLargerCopyView != null) {
-                titleTextLargerCopyView.layout(l, viewTop + dp(1.66f), l + titleTextLargerCopyView.getMeasuredWidth(), viewTop + titleTextLargerCopyView.getTextHeight() + dp(1.66f));
+                titleTextLargerCopyView.layout(l, titleTop, l + titleTextLargerCopyView.getMeasuredWidth(), titleTop + titleTextLargerCopyView.getTextHeight());
+            }
+            if (subtitleTextView != null) {
+                subtitleTextView.layout(l, subTop, l + subtitleTextView.getMeasuredWidth(), subTop + subtitleTextView.getTextHeight());
+            } else if (animatedSubtitleTextView != null) {
+                animatedSubtitleTextView.layout(l, subTop, l + animatedSubtitleTextView.getMeasuredWidth(), subTop + animatedSubtitleTextView.getTextHeight());
+            }
+            SimpleTextView subtitleTextLargerCopyView = this.subtitleTextLargerCopyView.get();
+            if (subtitleTextLargerCopyView != null) {
+                subtitleTextLargerCopyView.layout(l, subTop, l + subtitleTextLargerCopyView.getMeasuredWidth(), subTop + subtitleTextLargerCopyView.getTextHeight());
             }
         } else {
-            titleTextView.layout(l, viewTop + dp(11) - titleTextView.getPaddingTop(), l + titleTextView.getMeasuredWidth(), viewTop + titleTextView.getTextHeight() + dp(11) - titleTextView.getPaddingTop() + titleTextView.getPaddingBottom());
-            if (titleTextLargerCopyView != null) {
-                titleTextLargerCopyView.layout(l, viewTop + dp(10), l + titleTextLargerCopyView.getMeasuredWidth(), viewTop + titleTextLargerCopyView.getTextHeight() + dp(10));
+            if (getSubtitleTextView().getVisibility() != GONE) {
+                titleTextView.layout(l, viewTop + dp(1.66f) - titleTextView.getPaddingTop(), l + titleTextView.getMeasuredWidth(), viewTop + titleTextView.getTextHeight() + dp(1.66f) - titleTextView.getPaddingTop() + titleTextView.getPaddingBottom());
+                if (titleTextLargerCopyView != null) {
+                    titleTextLargerCopyView.layout(l, viewTop + dp(1.66f), l + titleTextLargerCopyView.getMeasuredWidth(), viewTop + titleTextLargerCopyView.getTextHeight() + dp(1.66f));
+                }
+            } else {
+                titleTextView.layout(l, viewTop + dp(11) - titleTextView.getPaddingTop(), l + titleTextView.getMeasuredWidth(), viewTop + titleTextView.getTextHeight() + dp(11) - titleTextView.getPaddingTop() + titleTextView.getPaddingBottom());
+                if (titleTextLargerCopyView != null) {
+                    titleTextLargerCopyView.layout(l, viewTop + dp(10), l + titleTextLargerCopyView.getMeasuredWidth(), viewTop + titleTextLargerCopyView.getTextHeight() + dp(10));
+                }
             }
         }
         if (communityItem != null) {
@@ -1011,14 +1040,18 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         if (starFgItem != null) {
             starFgItem.layout(leftPadding + dp(28), viewTop + dp(24), leftPadding + dp(28) + starFgItem.getMeasuredWidth(), viewTop + dp(24) + starFgItem.getMeasuredHeight());
         }
-        if (subtitleTextView != null) {
-            subtitleTextView.layout(l, subtitleTop, l + subtitleTextView.getMeasuredWidth(), subtitleTop + subtitleTextView.getTextHeight());
-        } else if (animatedSubtitleTextView != null) {
-            animatedSubtitleTextView.layout(l, subtitleTop, l + animatedSubtitleTextView.getMeasuredWidth(), subtitleTop + animatedSubtitleTextView.getTextHeight());
-        }
-        SimpleTextView subtitleTextLargerCopyView = this.subtitleTextLargerCopyView.get();
-        if (subtitleTextLargerCopyView != null) {
-            subtitleTextLargerCopyView.layout(l, subtitleTop, l + subtitleTextLargerCopyView.getMeasuredWidth(), subtitleTop + subtitleTextLargerCopyView.getTextHeight());
+        if (!isCentered()) {
+            // non-iOS layout keeps the classic subtitle placement (the centered layout
+            // already positioned the subtitle on the capsule center above)
+            if (subtitleTextView != null) {
+                subtitleTextView.layout(l, subtitleTop, l + subtitleTextView.getMeasuredWidth(), subtitleTop + subtitleTextView.getTextHeight());
+            } else if (animatedSubtitleTextView != null) {
+                animatedSubtitleTextView.layout(l, subtitleTop, l + animatedSubtitleTextView.getMeasuredWidth(), subtitleTop + animatedSubtitleTextView.getTextHeight());
+            }
+            SimpleTextView subtitleTextLargerCopyView = this.subtitleTextLargerCopyView.get();
+            if (subtitleTextLargerCopyView != null) {
+                subtitleTextLargerCopyView.layout(l, subtitleTop, l + subtitleTextLargerCopyView.getMeasuredWidth(), subtitleTop + subtitleTextLargerCopyView.getTextHeight());
+            }
         }
     }
 

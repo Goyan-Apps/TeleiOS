@@ -3183,6 +3183,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     private boolean checkOtherButtonMotionEvent(MotionEvent event) {
+        // Tele iOS — the per-message three-dot button is removed entirely: no touch
+        // region for it anymore (phone-call cells keep their own call button)
+        if (currentMessageObject == null || currentMessageObject.type != MessageObject.TYPE_PHONE_CALL) {
+            return false;
+        }
         if (isCompactMode() && currentMessageObject.type != MessageObject.TYPE_PHONE_CALL) {
             // compact mode has no media/document menu button, the message's long press menu covers it
             return false;
@@ -5639,13 +5644,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 delegate.didPressImage(this, lastTouchX, lastTouchY, false);
             }
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            // open message options then
+            // open message options then — via the long-press menu (the dots are gone)
             if (delegate != null) {
-                if (currentMessageObject.type == MessageObject.TYPE_PHONE_CALL) {
-                    delegate.didLongPress(this, 0, 0);
-                } else {
-                    delegate.didPressOther(this, otherX, otherY);
-                }
+                delegate.didLongPress(this, 0, 0);
             }
         }
     }
@@ -13845,7 +13846,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     boolean shouldDrawMenuDrawable() {
-        return !isCompactMode() && (currentMessagesGroup == null || (currentPosition.flags & MessageObject.POSITION_FLAG_TOP) != 0) && !hasLinkPreview && (currentMessageObject == null || !currentMessageObject.isRepostPreview && !currentMessageObject.isSponsored());
+        // Tele iOS — the per-message three-dot button is removed entirely from all
+        // message bubbles (files, music, video, photos and text): every action it
+        // opened lives in the long-press context menu
+        return false;
     }
 
     public final boolean drawButtonProgress(TL_keyboard.KeyboardButtonProto button) {
@@ -22899,17 +22903,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         } else if (currentMessageObject.type == MessageObject.TYPE_VIDEO || currentMessageObject.type == MessageObject.TYPE_PHOTO || currentMessageObject.type == MessageObject.TYPE_EXTENDED_MEDIA_PREVIEW || documentAttachType == DOCUMENT_ATTACH_TYPE_VIDEO || documentAttachType == DOCUMENT_ATTACH_TYPE_GIF) {
             if (photoImage.getVisible() && !currentMessageObject.isRepostPreview) {
                 if (!currentMessageObject.needDrawBluredPreview() && !currentMessageObject.isSponsored() && !currentMessageObject.isRepostPreview && !currentMessageObject.preview && !isSmallImage) {
-                    if (documentAttachType == DOCUMENT_ATTACH_TYPE_VIDEO && !isCompactMode()) {
-                        int oldAlpha = ((BitmapDrawable) Theme.chat_msgMediaMenuDrawable).getPaint().getAlpha();
-                        if (drawMediaCheckBox) {
-                            Theme.chat_msgMediaMenuDrawable.setAlpha((int) (oldAlpha * controlsAlpha * (1.0f - checkBoxAnimationProgress)));
-                        } else {
-                            Theme.chat_msgMediaMenuDrawable.setAlpha((int) (oldAlpha * controlsAlpha));
-                        }
-                        setDrawableBounds(Theme.chat_msgMediaMenuDrawable, otherX = (int) (photoImage.getImageX() + photoImage.getImageWidth() - dp(14)), otherY = (int) (photoImage.getImageY() + dp(8.1f)));
-                        Theme.chat_msgMediaMenuDrawable.draw(canvas);
-                        Theme.chat_msgMediaMenuDrawable.setAlpha(oldAlpha);
-                    }
+                    // Tele iOS — no three-dot overlay on photo/video media anymore
                 }
 
                 boolean playing = MediaController.getInstance().isPlayingMessage(currentMessageObject);
@@ -23674,11 +23668,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             didPressMiniButton(true);
         } else if (action == R.id.acc_action_msg_options) {
             if (delegate != null) {
-                if (currentMessageObject.type == MessageObject.TYPE_PHONE_CALL) {
-                    delegate.didLongPress(this, 0, 0);
-                } else {
-                    delegate.didPressOther(this, otherX, otherY);
-                }
+                // Tele iOS — accessibility opens the long-press context menu (no dots anymore)
+                delegate.didLongPress(this, 0, 0);
             }
         } else if (action == R.id.acc_action_open_forwarded_origin) {
             if (delegate != null) {

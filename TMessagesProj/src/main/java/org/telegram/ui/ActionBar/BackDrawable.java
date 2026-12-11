@@ -46,9 +46,11 @@ public class BackDrawable extends Drawable {
 
     public BackDrawable(boolean close) {
         super();
-        paint.setStrokeWidth(AndroidUtilities.dp(2));
+        // Tele iOS — every back button matches the chat-screen chevron exactly:
+        // the ios_back_chevron vector (24dp viewport, stroke 2.7dp, round caps)
+        paint.setStrokeWidth(AndroidUtilities.dp(2.7f));
         paint.setStrokeCap(Paint.Cap.ROUND);
-        prevPaint.setStrokeWidth(AndroidUtilities.dp(2));
+        prevPaint.setStrokeWidth(AndroidUtilities.dp(2.7f));
         prevPaint.setColor(Color.RED);
         alwaysClose = close;
     }
@@ -134,17 +136,19 @@ public class BackDrawable extends Drawable {
             canvas.rotate(135 + currentRotation * (reverseAngle ? -180 : 180));
             rotation = 1.0f;
         }
-        // Tele iOS — the back arrow is a plain tail-less chevron: the shaft only grows
-        // while rotating into the action-mode "X" so the close state keeps its stroke
+        // Tele iOS — the resting glyph is the exact chat-screen chevron
+        // (apex at -3.6dp, wings ending at +3.4dp, ±7.2dp tall): the wings converge
+        // onto the center and the shaft grows only while rotating into the
+        // action-mode "X", so the close state keeps its full stroke
         float shaftStart = AndroidUtilities.dp(AndroidUtilities.lerp(-6.75f, -8f, rotation));
         float shaftEnd = AndroidUtilities.dp(AndroidUtilities.lerp(-6.75f, 8f, rotation)) - (paint.getStrokeWidth() / 2f) * (1f - rotation);
         if (shaftEnd > shaftStart) {
             canvas.drawLine(shaftStart, 0, shaftEnd, 0, paint);
         }
         float startYDiff = AndroidUtilities.dp(-0.25f);
-        float endYDiff = AndroidUtilities.dp(AndroidUtilities.lerp(7f, 8f, rotation)) - (paint.getStrokeWidth() / 4f) * (1f - rotation);
-        float startXDiff = AndroidUtilities.dp(AndroidUtilities.lerp(-7f - 0.25f, 0f, rotation));
-        float endXDiff = 0;
+        float endYDiff = AndroidUtilities.dp(AndroidUtilities.lerp(7.2f, 8f, rotation)) - (paint.getStrokeWidth() / 4f) * (1f - rotation);
+        float startXDiff = AndroidUtilities.dp(AndroidUtilities.lerp(-3.6f, 0f, rotation));
+        float endXDiff = AndroidUtilities.dp(3.4f) * (1f - rotation);
         canvas.drawLine(startXDiff, -startYDiff, endXDiff, -endYDiff, paint);
         canvas.drawLine(startXDiff, startYDiff, endXDiff, endYDiff, paint);
         canvas.restore();

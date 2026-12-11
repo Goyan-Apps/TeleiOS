@@ -2805,6 +2805,19 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     }
 
     /**
+     * Tele iOS — vertical center of the centered name/status capsule, in this view's
+     * coordinates. Uses exactly the same formula as the glass capsule drawing in
+     * dispatchDraw (p = dp(6), s = dp(46)), so the texts can center the name/status
+     * block on the true geometric center of the capsule.
+     */
+    public int getIosCapsuleCenterY() {
+        final int p = dp(6);
+        final int s = dp(46);
+        final int t = getHeight() - extraHeight - (getCurrentActionBarHeight() + s) / 2 - p;
+        return t + (s + p * 2) / 2;
+    }
+
+    /**
      * Tele iOS fixed chat header — keeps the default header icons hidden while the
      * fixed layout is active, unless the search field is currently visible (the
      * search input lives inside the menu view and must stay reachable).
