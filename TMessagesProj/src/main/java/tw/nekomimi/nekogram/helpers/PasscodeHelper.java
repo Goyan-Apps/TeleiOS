@@ -80,6 +80,18 @@ public class PasscodeHelper {
         return preferences.getBoolean("allowPanic" + account, true);
     }
 
+    public static boolean checkPasscode(String passcode, int account) {
+        if (!hasPasscodeForAccount(account)) {
+            return false;
+        }
+        return checkPasscodeHash(passcode, preferences.getString("passcodeHash" + account, ""), preferences.getString("passcodeSalt" + account, ""));
+    }
+
+    // Tele iOS — sentinel account slot that stores the hidden-accounts area PIN
+    public static int hiddenAccountsPinAccount() {
+        return Integer.MAX_VALUE - 1;
+    }
+
     public static boolean isAccountHidden(int account) {
         return hasPasscodeForAccount(account) && preferences.getBoolean("hide" + account, false);
     }

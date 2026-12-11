@@ -675,6 +675,9 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                 artSize = Math.max(dp(140), Math.min(artSize, (int) (H * 0.46f)));
                 int artY = sbH + dp(72);
                 if (coverContainer != null) {
+                    // Tele iOS — measure the cover at an exact square so the children fill
+                    // it completely: the artwork keeps its ratio and is never cropped
+                    coverContainer.measure(View.MeasureSpec.makeMeasureSpec(artSize, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(artSize, View.MeasureSpec.EXACTLY));
                     coverContainer.layout((W - artSize) / 2, artY, (W + artSize) / 2, artY + artSize);
                 }
 

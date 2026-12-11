@@ -188,7 +188,9 @@ import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.ActionBarPopupWindow;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BackDrawable;
+import org.telegram.ui.ActionBar.BulletinFactory;
 import org.telegram.ui.ActionBar.BaseFragment;
+import tw.nekomimi.nekogram.helpers.HiddenChatsHelper;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.INavigationLayout;
 import org.telegram.ui.ActionBar.OKLCH;
@@ -617,6 +619,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     private final static int add_contact = 1;
     private final static int block_contact = 2;
+    private final int hide_chat_profile = 7461;
     private final static int share_contact = 3;
     private final static int edit_contact = 4;
     private final static int delete_contact = 5;
@@ -2628,6 +2631,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         return;
                     }
                     finishFragment();
+                } else if (id == hide_chat_profile) {
+                    // Tele iOS — hide the opened chat from the profile management menu
+                    if (tw.nekomimi.nekogram.helpers.HiddenChatsHelper.isFeatureAvailable(currentAccount)) {
+                        long dialogId = getDialogId();
+                        tw.nekomimi.nekogram.helpers.HiddenChatsHelper.setHidden(dialogId, true);
+                        BulletinFactory.of(this).createSimpleBulletin(R.raw.chats_infotip, LocaleController.getString(R.string.HiddenChatsChatHiddenToast)).show();
+                        finishFragment();
+                    }
                 } else if (id == block_contact) {
                     onBlockContactClicked(false);
                 } else if (id == shadow_ban) {
@@ -12710,6 +12721,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         }
                         otherItem.addSubItem(add_shortcut, R.drawable.msg_home, LocaleController.getString(R.string.AddShortcut));
                     } else if (getDialogId() != UserObject.VERIFY) {
+                        if (!BuildVars.TURBO_BASE && tw.nekomimi.nekogram.helpers.HiddenChatsHelper.isFeatureAvailable(currentAccount)) {
+                            otherItem.addSubItem(hide_chat_profile, R.drawable.msg_secret_solar, LocaleController.getString(R.string.HiddenChatsHideChat));
+                        }
                         if (currentEncryptedChat == null) {
                             createAutoDeleteItem(context);
                         }

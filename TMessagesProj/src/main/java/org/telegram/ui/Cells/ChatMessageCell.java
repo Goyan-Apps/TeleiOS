@@ -6563,7 +6563,6 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
             } else if (messageObject.searchType == ChatActivity.SEARCH_PUBLIC_POSTS) {
                 drawSideButton = checkNeedDrawShareButton(messageObject) ? 2 : 0;
-                drawBookmarkButton = drawSideButton == 2 && NaConfig.INSTANCE.getIosBookmarkButton().Bool();
             } else if (messageObject.searchType == ChatActivity.SEARCH_MY_MESSAGES) {
                 drawSideButton = 0;
             } else if (MessagesController.getInstance(currentAccount).isPeerNoForwards(messageObject.getDialogId()) || (messageObject.messageOwner != null && messageObject.messageOwner.noforwards)) {
@@ -6584,6 +6583,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     drawSideButton = 2;
                 }
             }
+            drawBookmarkButton = drawSideButton == 2 && NaConfig.INSTANCE.getIosBookmarkButton().Bool();
             drawSummarizeButton = TranslateController.isSummarizable(messageObject);
             if (isCompactMode()) {
                 // no share/go-to side buttons in compact mode; comments and sponsored actions have no other entry point
@@ -17963,14 +17963,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
         if (currentPosition == null && !transitionParams.animateBackgroundBoundsInner && !(enterTransitionInProgress && !currentMessageObject.isVoice())) {
             drawNamesLayout(canvas, 1f);
-        } else {
-            if (cachedIsBookmarked && !drawBookmarkInTime) {
-                int color = getSenderNameColor();
-                int size = dp(12);
-                float right = backgroundDrawableLeft + backgroundDrawableRight + transitionParams.deltaRight;
-                float top = backgroundDrawableTop + transitionParams.deltaTop;
-                drawBookmarkIcon(canvas, right - dp(11) - size, top + dp(6), size, color, 1f);
-            }
+        }
+        // Tele iOS — persistent bookmark marker outside the bubble, near its bottom corner;
+        // it follows the message it belongs to because it is recomputed on every bind
+        if (cachedIsBookmarked && !drawBookmarkInTime && !transitionParams.animateBackgroundBoundsInner) {
+            drawBookmarkMarker(canvas);
         }
 
         if ((!autoPlayingMedia || !MediaController.getInstance().isPlayingMessageAndReadyToDraw(currentMessageObject) || isRoundVideo) && !transitionParams.animateBackgroundBoundsInner && !(currentMessageObject != null && currentMessageObject.preview)) {
@@ -24905,10 +24902,25 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     // bookmark start
-    private void drawBookmarkIcon(Canvas canvas, float x, float y, int size, int color, float alpha) {
-        if (currentMessagesGroup != null && !currentMessagesGroup.messages.isEmpty()) {
-            return;
+    // Tele iOS — bookmark marker placement: outside the bubble, next to its bottom
+    // corner, mirrored for outgoing and incoming; above the avatar when it occupies
+    // the incoming bottom corner
+    private void drawBookmarkMarker(Canvas canvas) {
+        int size = dp(12);
+        int color = getSenderNameColor();
+        float left = backgroundDrawableLeft + transitionParams.deltaLeft;
+        float right = backgroundDrawableRight + transitionParams.deltaRight;
+        float bottom = backgroundDrawableBottom + transitionParams.deltaBottom;
+        if (currentMessageObject.isOutOwner()) {
+            drawBookmarkIcon(canvas, right + dp(5), bottom - dp(17), size, color, 1f);
+        } else if (isAvatarVisible) {
+            drawBookmarkIcon(canvas, dp(15), bottom - dp(58), size, color, 1f);
+        } else {
+            drawBookmarkIcon(canvas, left - dp(5) - size, bottom - dp(17), size, color, 1f);
         }
+    }
+
+    private void drawBookmarkIcon(Canvas canvas, float x, float y, int size, int color, float alpha) {
         if (bookmarkDrawable == null) {
             bookmarkDrawable = ContextCompat.getDrawable(getContext(), R.drawable.msg_fave_solar_12);
             if (bookmarkDrawable != null) {

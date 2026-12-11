@@ -71,6 +71,7 @@ import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.FolderDrawable;
 import org.telegram.ui.Components.HintsController;
 import org.telegram.ui.Components.HiddenChatsHoldProgressView;
+import org.telegram.ui.Components.HiddenChatsPasscodeDialog;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.Premium.LimitReachedBottomSheet;
@@ -365,7 +366,14 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabs[INDEX_SETTINGS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.SETTINGS, R.string.Settings);
         tabs[INDEX_CALLS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CALLS, R.string.MainTabsCalls);
         tabs[INDEX_PROFILE] = GlassTabView.createAvatar(context, resourceProvider, currentAccount, R.string.MainTabsProfile);
-        tabs[INDEX_CHATS].setOnLongClickListener(this::openFoldersSelector);
+        tabs[INDEX_CHATS].setOnLongClickListener(v -> {
+            // Tele iOS — long-press the Chats tab: authenticate and open hidden chats
+            if (!BuildVars.TURBO_BASE && HiddenChatsHelper.isFeatureAvailable(currentAccount)) {
+                openHiddenChats();
+                return true;
+            }
+            return openFoldersSelector(v);
+        });
         tabs[INDEX_CONTACTS].setOnLongClickListener(this::openContactsSelector);
         tabs[INDEX_CALLS].setOnLongClickListener(this::openCallsSelector);
         tabs[INDEX_PROFILE].setOnLongClickListener(this::openAccountSelector);
@@ -604,6 +612,34 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
     }
 
+    // Tele iOS — long-press Chats tab: guide through PIN setup when absent,
+    // otherwise authenticate before showing the hidden chats screen
+    private void openHiddenChats() {
+        Context context = getContext();
+        if (HiddenChatsHelper.hasPinForAccount(currentAccount)) {
+            HiddenChatsHelper.requestUnlock(context, LocaleController.getString(R.string.HiddenChatsEnterPassword), () ->
+                    AndroidUtilities.runOnUIThread(() -> presentFragment(new HiddenChatsListActivity())));
+        } else {
+            new HiddenChatsPasscodeDialog(context, LocaleController.getString(R.string.HiddenChatsSetupHint), (java.util.function.Consumer<String>) pin ->
+                    AndroidUtilities.runOnUIThread(() -> presentFragment(new HiddenChatsListActivity()))).show();
+        }
+    }
+
+    // Tele iOS — hidden accounts: six-digit PIN, setup or verification, then the screen
+    private void openHiddenAccounts() {
+        int pinAccount = PasscodeHelper.hiddenAccountsPinAccount();
+        Context context = getContext();
+        if (PasscodeHelper.hasPasscodeForAccount(pinAccount)) {
+            new HiddenChatsPasscodeDialog(context, LocaleController.getString(R.string.HiddenChatsEnterPassword), () ->
+                    AndroidUtilities.runOnUIThread(() -> presentFragment(new HiddenAccountsActivity(true)))).show();
+        } else {
+            new HiddenChatsPasscodeDialog(context, LocaleController.getString(R.string.HiddenAccountsSetupHint), LocaleController.getString(R.string.HiddenAccountsConfirmHint), (java.util.function.Consumer<String>) pin -> {
+                PasscodeHelper.setPasscodeForAccount(pin, pinAccount);
+                AndroidUtilities.runOnUIThread(() -> presentFragment(new HiddenAccountsActivity(true)));
+            }).show();
+        }
+    }
+
     private void toggleHiddenChatsVisibility() {
         HiddenChatsHelper.toggleVisibility(this);
         updateChatsTabStrike();
@@ -817,6 +853,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             });
         }
 
+        if (!BuildVars.TURBO_BASE) {
+            o.add(R.drawable.msg_secret_solar, getString(R.string.HiddenAccountsTitle), this::openHiddenAccounts);
+        }
         if (BuildConfig.DEBUG) {
             o.add(R.drawable.menu_download_round, "Dump Canvas", () -> AndroidUtilities.runOnUIThread(this::dumpCanvas, 1000));
         }

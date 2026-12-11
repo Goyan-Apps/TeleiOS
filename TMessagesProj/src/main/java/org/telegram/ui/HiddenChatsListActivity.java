@@ -312,8 +312,18 @@ public class HiddenChatsListActivity extends BaseFragment implements Notificatio
     }
 
     @Override
+    public void onPause() {
+        super.onPause();
+        if (getParentActivity() != null) {
+            getParentActivity().getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        }
+    }
+
     public void onResume() {
         super.onResume();
+        if (getParentActivity() != null) {
+            getParentActivity().getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        }
         loadDialogs();
         if (adapter != null) {
             adapter.notifyDataSetChanged();
