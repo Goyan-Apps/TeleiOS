@@ -490,6 +490,7 @@ public class ChatActivity extends BaseFragment implements
     private final static int nkbtn_translate = 2008;
     private final static int nkbtn_hide = 2009;
     private final static int nkbtn_savemessage = 2010;
+    private final java.util.HashMap<String, MessageObject> pendingSavedMessagesFwd = new java.util.HashMap<>(); // nax — Tele iOS: forwards to Saved Messages awaiting server confirmation
     private final static int nkbtn_forward_noquote = 2011;
     private final static int nkbtn_fast_forward = 2042;
     private final static int nkbtn_sharemessage = 2030;
@@ -16150,6 +16151,86 @@ public class ChatActivity extends BaseFragment implements
     }
 
     // This method is used to forward messages to Saved Messages, or to multi Dialogs
+    // Tele iOS — beside-bubble bookmark button: forward this exact message to Saved
+    // Messages with the native forwarding path (same as the Add to Saved Messages
+    // quick action), no picker, no dialog, no confirmation screen. The filled
+    // bookmark state is recorded later, when the server confirms the forwarded
+    // copy (see onSavedMessagesForwardConfirmed) — never on a failed forward.
+    @Override
+    public void didPressBookmarkToSaved(ChatMessageCell cell) {
+        MessageObject messageObject = cell == null ? null : cell.getMessageObject();
+        if (messageObject == null || !messageObject.isSent() || messageObject.isSponsored() || noforwards || !messageObject.canForwardMessage()) {
+            return;
+        }
+        long savedDialogId = getUserConfig().getClientUserId();
+        if (messageObject.getDialogId() == savedDialogId) {
+            return;
+        }
+        String key = messageObject.getDialogId() + "_" + messageObject.getId();
+        if (pendingSavedMessagesFwd.containsKey(key)) {
+            return; // duplicate tap while the forward is in flight
+        }
+        pendingSavedMessagesFwd.put(key, messageObject);
+        AndroidUtilities.runOnUIThread(() -> pendingSavedMessagesFwd.remove(key), 60000);
+        ArrayList<MessageObject> messages = new ArrayList<>();
+        messages.add(messageObject);
+        forwardMessages(messages, false, false, true, 0, savedDialogId, 0);
+        undoView.showWithAction(savedDialogId, UndoView.ACTION_FWD_MESSAGES, 1);
+    }
+
+    // Tele iOS — a message forwarded to Saved Messages was confirmed by the server;
+    // match it back to the original message the beside-bubble bookmark button was
+    // tapped on (by the forwarded-from header) and only then record the saved state
+    private void onSavedMessagesForwardConfirmed(Object[] args) {
+        if (pendingSavedMessagesFwd.isEmpty()) {
+            return;
+        }
+        try {
+            long savedDialogId = getUserConfig().getClientUserId();
+            if ((Long) args[3] != savedDialogId) {
+                return;
+            }
+            TLRPC.Message sentMessage = (TLRPC.Message) args[2];
+            if (sentMessage == null || sentMessage.fwd_from == null || sentMessage.fwd_from.from_id == null) {
+                return;
+            }
+            long origDialogId;
+            int origMsgId = sentMessage.fwd_from.channel_post;
+            if (sentMessage.fwd_from.from_id.channel_id != 0) {
+                origDialogId = -sentMessage.fwd_from.from_id.channel_id;
+            } else if (sentMessage.fwd_from.from_id.user_id != 0) {
+                origDialogId = sentMessage.fwd_from.from_id.user_id;
+            } else {
+                return;
+            }
+            String matchKey = null;
+            String exactKey = origDialogId + "_" + origMsgId;
+            if (origMsgId != 0 && pendingSavedMessagesFwd.containsKey(exactKey)) {
+                matchKey = exactKey;
+            } else {
+                for (String key : pendingSavedMessagesFwd.keySet()) {
+                    if (key.startsWith(origDialogId + "_")) {
+                        if (matchKey != null) {
+                            matchKey = null;
+                            break;
+                        }
+                        matchKey = key;
+                    }
+                }
+            }
+            if (matchKey == null) {
+                return;
+            }
+            MessageObject original = pendingSavedMessagesFwd.remove(matchKey);
+            if (original != null && !BookmarksHelper.isBookmarked(currentAccount, original.getDialogId(), original.getId())) {
+                BookmarksHelper.toggleBookmarks(currentAccount, original.getDialogId(), new int[]{original.getId()});
+            }
+            updateVisibleRows();
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
     private void forwardMessages(ArrayList<MessageObject> arrayList, boolean fromMyName, boolean hideCaption, boolean notify, int scheduleDate, long did, long payStars) {
         if (arrayList == null || arrayList.isEmpty()) {
             return;
@@ -24597,6 +24678,7 @@ public class ChatActivity extends BaseFragment implements
             ArrayList<Integer> markAsDeletedMessages = (ArrayList<Integer>) args[0];
             processDeletedMessages(markAsDeletedMessages, 0, false);
         } else if (id == NotificationCenter.messageReceivedByServer) {
+            onSavedMessagesForwardConfirmed(args);
             Boolean scheduled = (Boolean) args[6];
             if (scheduled != (chatMode == MODE_SCHEDULED)) {
                 return;
