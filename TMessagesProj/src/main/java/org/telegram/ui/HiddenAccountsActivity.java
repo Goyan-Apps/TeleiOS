@@ -16,7 +16,7 @@ import org.telegram.messenger.UserObject;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
-import org.telegram.ui.ActionBar.BulletinFactory;
+import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.AccountSelectCell;
 import org.telegram.ui.Components.HiddenChatsPasscodeDialog;

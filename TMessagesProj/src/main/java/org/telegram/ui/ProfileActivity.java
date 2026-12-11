@@ -188,7 +188,7 @@ import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.ActionBarPopupWindow;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BackDrawable;
-import org.telegram.ui.ActionBar.BulletinFactory;
+import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.ActionBar.BaseFragment;
 import tw.nekomimi.nekogram.helpers.HiddenChatsHelper;
 import org.telegram.ui.ActionBar.BottomSheet;
