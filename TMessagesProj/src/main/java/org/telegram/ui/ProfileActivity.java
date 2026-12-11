@@ -2636,7 +2636,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     if (tw.nekomimi.nekogram.helpers.HiddenChatsHelper.isFeatureAvailable(currentAccount)) {
                         long dialogId = getDialogId();
                         tw.nekomimi.nekogram.helpers.HiddenChatsHelper.setHidden(dialogId, true);
-                        BulletinFactory.of(this).createSimpleBulletin(R.raw.chats_infotip, LocaleController.getString(R.string.HiddenChatsChatHiddenToast)).show();
+                        BulletinFactory.of(ProfileActivity.this).createSimpleBulletin(R.raw.chats_infotip, LocaleController.getString(R.string.HiddenChatsChatHiddenToast)).show();
                         finishFragment();
                     }
                 } else if (id == block_contact) {
