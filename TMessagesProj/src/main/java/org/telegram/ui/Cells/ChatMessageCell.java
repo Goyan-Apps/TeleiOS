@@ -19545,8 +19545,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 TLRPC.PhotoSize size = photo.sizes.get(a);
                 best = Math.max(best, size.size);
                 if (size instanceof TLRPC.TL_photoSizeProgressive) {
-                    for (int b = 0; b < size.sizes.size(); b++) {
-                        best = Math.max(best, size.sizes.get(b));
+                    TLRPC.TL_photoSizeProgressive progressive = (TLRPC.TL_photoSizeProgressive) size;
+                    for (int b = 0; b < progressive.sizes.size(); b++) {
+                        best = Math.max(best, progressive.sizes.get(b));
                     }
                 }
             }
@@ -19569,7 +19570,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (!isPhoto && !(isVideo && albumSlide)) {
             return;
         }
-        if (photoImage.getImageWidth() <= 0 || (!photoImage.hasImage() && !photoImage.hasThumb())) {
+        if (photoImage.getImageWidth() <= 0) {
             return;
         }
         long size = getMediaSizeForPill(currentMessageObject);
