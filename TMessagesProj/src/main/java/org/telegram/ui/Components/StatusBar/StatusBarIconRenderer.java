@@ -142,20 +142,22 @@ public final class StatusBarIconRenderer {
         // vertical mapping: HTML bell spans y 3..21 (center 12)
         float py = centerY - 12f * k;
         path.reset();
+        rect.set(x + 7f * k, py + 3f * k, x + 17f * k, py + 13f * k); // bell dome (HTML a5 5 arcs)
         path.moveTo(x + 12f * k, py + 3f * k);
-        path.arcTo(rect.set(x + 7f * k, py + 3f * k, x + 17f * k, py + 13f * k), 270f, -90f);
+        path.arcTo(rect, 270f, -90f);
         path.lineTo(x + 7f * k, py + 12f * k);
         path.lineTo(x + 5f * k, py + 15f * k);
         path.lineTo(x + 19f * k, py + 15f * k);
         path.lineTo(x + 17f * k, py + 12f * k);
         path.lineTo(x + 17f * k, py + 8f * k);
-        path.arcTo(rect.set(x + 7f * k, py + 3f * k, x + 17f * k, py + 13f * k), 0f, -90f);
+        path.arcTo(rect, 0f, -90f);
         path.close();
         canvas.drawPath(path, paint);
         // clapper: bottom half-circle M10 19a2 2 0 0 0 4 0
         path.reset();
         path.moveTo(x + 10f * k, py + 19f * k);
-        path.arcTo(rect.set(x + 10f * k, py + 17f * k, x + 14f * k, py + 21f * k), 180f, -180f);
+        rect.set(x + 10f * k, py + 17f * k, x + 14f * k, py + 21f * k);
+        path.arcTo(rect, 180f, -180f);
         canvas.drawPath(path, paint);
         // slash M3 3l18 18
         canvas.drawLine(x + 3f * k, py + 3f * k, x + 21f * k, py + 21f * k, paint);

@@ -170,7 +170,6 @@ public class StatusBarStudioActivity extends BaseFragment {
         rows.add(Row.check(S(R.string.SB_EnableCustomStatusBar), StatusBarConfig.K_ENABLED, "sb"));
         rows.add(Row.check(S(R.string.SB_ShowClock), StatusBarConfig.K_SHOW_CLOCK, "sb"));
         rows.add(Row.check(S(R.string.SB_BoldClock), StatusBarConfig.K_CLOCK_BOLD, "sb"));
-        rows.add(Row.check(S(R.string.SB_BoldClock), StatusBarConfig.K_CLOCK_BOLD, "sb"));
         rows.add(Row.check(S(R.string.SB_ShowBatteryPercent), StatusBarConfig.K_SHOW_BATTERY_PERCENT, "sb"));
         rows.add(Row.button(S(R.string.SB_RestoreAndroidStatusBar), "restore_android", "sb"));
         rows.add(Row.shadow());
