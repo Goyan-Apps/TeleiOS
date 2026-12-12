@@ -366,14 +366,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabs[INDEX_SETTINGS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.SETTINGS, R.string.Settings);
         tabs[INDEX_CALLS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CALLS, R.string.MainTabsCalls);
         tabs[INDEX_PROFILE] = GlassTabView.createAvatar(context, resourceProvider, currentAccount, R.string.MainTabsProfile);
-        tabs[INDEX_CHATS].setOnLongClickListener(v -> {
-            // Tele iOS — long-press the Chats tab: authenticate and open hidden chats
-            if (!BuildVars.TURBO_BASE && HiddenChatsHelper.isFeatureAvailable(currentAccount)) {
-                openHiddenChats();
-                return true;
-            }
-            return openFoldersSelector(v);
-        });
+        tabs[INDEX_CHATS].setOnLongClickListener(v ->
+                // Tele iOS — hidden chats access moved to a 3-second hold on the
+                // Edit capsule; the Chats tab long-press keeps folder selection
+                openFoldersSelector(v)
+        );
         tabs[INDEX_CONTACTS].setOnLongClickListener(this::openContactsSelector);
         tabs[INDEX_CALLS].setOnLongClickListener(this::openCallsSelector);
         tabs[INDEX_PROFILE].setOnLongClickListener(this::openAccountSelector);

@@ -51,6 +51,10 @@ public class MainHeaderCapsulesView extends FrameLayout implements MainHeaderCon
 
     public interface Delegate {
         void onEditClicked();
+
+        default boolean onEditLongPressed() {
+            return false;
+        }
         void onStoriesClicked();
         void onNewChatClicked();
     }
@@ -399,6 +403,14 @@ public class MainHeaderCapsulesView extends FrameLayout implements MainHeaderCon
         private ImageView storyIcon;
         private ImageView chatIcon;
 
+        private boolean holdFired; // nax — Tele iOS: 3s hold fired, consume the follow-up click
+        private final Runnable holdOpenHiddenChats = () -> { // nax — Tele iOS: 3s hold opens hidden chats
+            holdFired = true;
+            if (delegate != null) {
+                delegate.onEditLongPressed();
+            }
+        };
+
         int cornerRadiusPx;
         private int heightPx;
         private int fixedWidthDp;
@@ -425,9 +437,29 @@ public class MainHeaderCapsulesView extends FrameLayout implements MainHeaderCon
                 textView.setSingleLine(true);
                 addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
                 setOnClickListener(v -> {
+                    if (holdFired) { // Tele iOS — 3s hold already handled this gesture
+                        holdFired = false;
+                        return;
+                    }
                     if (delegate != null) {
                         delegate.onEditClicked();
                     }
+                });
+                // Tele iOS — hold the Edit capsule for 3 seconds to open hidden chats;
+                // a short tap keeps the normal Edit behaviour (the touch listener
+                // returns false so regular press/click handling is untouched, and a
+                // scroll cancels the hold via ACTION_CANCEL from the parent)
+                setOnTouchListener((v, event) -> {
+                    switch (event.getActionMasked()) {
+                        case MotionEvent.ACTION_DOWN:
+                            postDelayed(holdOpenHiddenChats, 3000);
+                            break;
+                        case MotionEvent.ACTION_UP:
+                        case MotionEvent.ACTION_CANCEL:
+                            removeCallbacks(holdOpenHiddenChats);
+                            break;
+                    }
+                    return false;
                 });
             } else {
                 storyIcon = new ImageView(context);

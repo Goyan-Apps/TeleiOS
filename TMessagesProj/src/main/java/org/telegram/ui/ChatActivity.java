@@ -42919,7 +42919,7 @@ public class ChatActivity extends BaseFragment implements
             ArrayList<MessageObject> messages = new ArrayList<>();
             messages.add(messageObject);
             forwardMessages(messages, false, false, true, 0, savedDialogId, 0);
-            undoView.showWithAction(savedDialogId, UndoView.ACTION_FWD_MESSAGES, 1);
+            android.widget.Toast.makeText(getContext(), "Message Forwarded to Saved Messages", android.widget.Toast.LENGTH_SHORT).show();
         }
 
         @Override

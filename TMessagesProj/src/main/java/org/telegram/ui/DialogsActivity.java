@@ -83,6 +83,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import org.telegram.ui.Components.HiddenChatsPasscodeDialog; // nax
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -4112,14 +4113,20 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 } else if (id == pin || id == read || id == delete || id == clear || id == mute || id == archive || id == block || id == archive2 || id == pin2) {
                     performSelectedDialogsAction(selectedDialogs, id, true, false);
                 } else if (id == hide_chat) {
+                    // Tele iOS — snapshot before iterating: setHidden() posts a
+                    // synchronous hiddenChatsLocked notification whose handler calls
+                    // hideActionMode() -> selectedDialogs.clear(); iterating the live
+                    // list threw ConcurrentModificationException when hiding several
+                    // chats at once (single selection only survived by luck)
+                    ArrayList<Long> hideSelection = new ArrayList<>(selectedDialogs);
                     boolean allHidden = true;
-                    for (long dialogId : selectedDialogs) {
+                    for (long dialogId : hideSelection) {
                         if (!HiddenChatsHelper.isHidden(currentAccount, dialogId)) {
                             allHidden = false;
                             break;
                         }
                     }
-                    for (long dialogId : selectedDialogs) {
+                    for (long dialogId : hideSelection) {
                         HiddenChatsHelper.setHidden(dialogId, !allHidden);
                     }
                     hideActionMode(true);
@@ -5525,6 +5532,21 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 @Override
                 public void onEditClicked() {
                     presentFragment(new FiltersSetupActivity());
+                }
+
+                @Override
+                public boolean onEditLongPressed() {
+                    // Tele iOS — 3-second hold on the Edit capsule opens hidden chats
+                    // (PIN check / first-run setup, same flow as the old Chats-tab hold)
+                    Context context = getContext();
+                    if (HiddenChatsHelper.hasPinForAccount(currentAccount)) {
+                        HiddenChatsHelper.requestUnlock(context, LocaleController.getString(R.string.HiddenChatsEnterPassword), () ->
+                                AndroidUtilities.runOnUIThread(() -> presentFragment(new HiddenChatsListActivity())));
+                    } else {
+                        new HiddenChatsPasscodeDialog(context, LocaleController.getString(R.string.HiddenChatsSetupHint), (java.util.function.Consumer<String>) pin ->
+                                AndroidUtilities.runOnUIThread(() -> presentFragment(new HiddenChatsListActivity()))).show();
+                    }
+                    return true;
                 }
 
                 @Override

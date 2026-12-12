@@ -24949,11 +24949,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             bookmarkBesideRect.setEmpty();
             return;
         }
-        // mirror of the side-button layout so the stack is stable across recycling
-        // and does not depend on the draw order of drawSideButton()
-        float bx = backgroundDrawableRight + transitionParams.deltaRight + dp(8);
+        // Tele iOS — 55dp glass circle with a 25dp white glyph, stacked directly on
+        // top of the forward button (reference layout); x is pinned so the big
+        // circle stays fully on screen beside the bubble. Layout mirrors the
+        // side-button formulas so the stack is stable across cell recycling and
+        // does not depend on the draw order of drawSideButton()
+        float bx = Math.min(backgroundDrawableRight + transitionParams.deltaRight + dp(8), getMeasuredWidth() - dp(58));
         if (isCompactLayout()) {
-            bx = Math.min(bx, getCompactRight() - dp(32));
+            bx = Math.min(bx, getCompactRight() - dp(58));
         }
         float by = layoutHeight + transitionParams.deltaBottom - dp(41);
         if (currentMessageObject.shouldDrawReactions() && !reactionsLayoutInBubble.isSmall) {
@@ -24964,17 +24967,17 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             by = sideMin;
         }
         if (drawSideButton != 0) {
-            by -= dp(46); // one glass-button stack above the forward button
+            by -= dp(59); // 55dp circle + 4dp gap above the forward button
         }
         if (by < dp(2)) {
             by = dp(2);
         }
-        if (bx + dp(32) > getMeasuredWidth()) {
+        if (bx < dp(2) || bx + dp(55) > getMeasuredWidth()) {
             bookmarkBesideRect.setEmpty();
             return;
         }
-        bookmarkBesideCircleRect.set(bx, by, bx + dp(32), by + dp(32));
-        canvas.drawRoundRect(bookmarkBesideCircleRect, dp(16), dp(16), bookmarkBesideGlassPaint());
+        bookmarkBesideCircleRect.set(bx, by, bx + dp(55), by + dp(55));
+        canvas.drawRoundRect(bookmarkBesideCircleRect, dp(27.5f), dp(27.5f), bookmarkBesideGlassPaint());
         Drawable drawable;
         if (cachedIsBookmarked) {
             if (bookmarkBesideFilledDrawable == null) {
@@ -24999,18 +25002,18 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             return;
         }
         drawable.setAlpha(bookmarkBesidePressed ? 130 : 255);
-        int iconSize = dp(14);
-        float iconX = bx + (dp(32) - iconSize) / 2f;
-        float iconY = by + (dp(32) - iconSize) / 2f;
+        int iconSize = dp(25);
+        float iconX = bx + (dp(55) - iconSize) / 2f;
+        float iconY = by + (dp(55) - iconSize) / 2f;
         drawable.setBounds((int) iconX, (int) iconY, (int) (iconX + iconSize), (int) (iconY + iconSize));
         drawable.draw(canvas);
-        bookmarkBesideRect.set(bx - dp(6), by - dp(6), bx + dp(38), by + dp(38));
+        bookmarkBesideRect.set(bx - dp(6), by - dp(6), bx + dp(61), by + dp(61));
     }
 
     private static android.graphics.Paint bookmarkBesideGlassPaint() {
         if (bookmarkBesideGlassPaint == null) {
             bookmarkBesideGlassPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            bookmarkBesideGlassPaint.setColor(0x59000000);
+            bookmarkBesideGlassPaint.setColor(0x66000000);
         }
         return bookmarkBesideGlassPaint;
     }
