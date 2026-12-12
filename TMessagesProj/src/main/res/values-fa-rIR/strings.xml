@@ -76,4 +76,5 @@
     <string name="SB_ShowNetworkTech">نمایش نوع شبکه (3G/4G/5G)</string>
     <string name="SB_ShowGPS">نمایش فلش جی‌پی‌اس / موقعیت</string>
     <string name="SB_BatteryPercentInfo">درصد داخل شکل باتری نمایش داده می‌شود.</string>
+    <string name="NekoSettings">تنظیمات Tele iOS</string>
 </resources>

@@ -219,7 +219,7 @@ object NaConfig {
         addConfig(
             "CustomTitle",
             ConfigItem.configTypeString,
-            "Nagram X Turbo"
+            "Tele iOS"
         )
     val dateOfForwardedMsg =
         addConfig(

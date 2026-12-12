@@ -18,7 +18,6 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BuildVars;
-import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.ui.ActionBar.Theme;
@@ -33,7 +32,6 @@ public class NekoAboutActivity extends BaseNekoSettingsActivity {
     private static final int TYPE_LOGO_HEADER = 1000;
 
     private int logoHeaderRow;
-    private int channelRow;
     private int sourceCodeRow;
     private int versionRow;
     private int architectureRow;
@@ -44,7 +42,6 @@ public class NekoAboutActivity extends BaseNekoSettingsActivity {
         super.updateRows();
 
         logoHeaderRow = addRow();
-        channelRow = addRow();
         sourceCodeRow = addRow();
         versionRow = addRow();
         architectureRow = addRow();
@@ -58,9 +55,7 @@ public class NekoAboutActivity extends BaseNekoSettingsActivity {
 
     @Override
     protected void onItemClick(View view, int position, float x, float y) {
-        if (position == channelRow) {
-            MessagesController.getInstance(currentAccount).openByUserName("nagramxturbo", NekoAboutActivity.this, 1);
-        } else if (position == sourceCodeRow) {
+        if (position == sourceCodeRow) {
             Browser.openUrl(getParentActivity(), "https://github.com/temporaryna/NagramXTurbo");
         } else if (position == datacenterStatusRow) {
             presentFragment(new DatacenterActivity(0));
@@ -110,9 +105,7 @@ public class NekoAboutActivity extends BaseNekoSettingsActivity {
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position, boolean partial) {
             if (holder.getItemViewType() == TYPE_SETTINGS) {
                 TextSettingsCell textCell = (TextSettingsCell) holder.itemView;
-                if (position == channelRow) {
-                    textCell.setTextAndValue(getString(R.string.TurboChannel), "@nagramxturbo", true);
-                } else if (position == sourceCodeRow) {
+                if (position == sourceCodeRow) {
                     textCell.setTextAndValue(getString(R.string.SourceCode), "GitHub", true);
                 } else if (position == versionRow) {
                     textCell.setTextAndValue(getString(R.string.TurboVersion), BuildVars.BUILD_VERSION_STRING, false);
