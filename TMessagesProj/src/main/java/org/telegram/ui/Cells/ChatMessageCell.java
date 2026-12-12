@@ -24945,7 +24945,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     // message to Saved Messages through the delegate; the glyph turns filled only
     // after the forwarded copy is confirmed by the server (BookmarksHelper record)
     private void drawBookmarkBesideButtonView(Canvas canvas) {
-        if (currentMessageObject == null || !currentMessageObject.isSent() || currentMessageObject.isOutOwner() || currentMessageObject.isSponsored() || currentMessageObject.isQuickReply() || currentMessageObject.isRoundVideo() || currentMessageObject.type == MessageObject.TYPE_EMOJIS || !NaConfig.INSTANCE.getIosBookmarkBesideButton().Bool()) {
+        if (currentMessageObject == null || !currentMessageObject.isSent() || currentMessageObject.isOutOwner() || currentMessageObject.isSponsored() || currentMessageObject.isQuickReply() || currentMessageObject.isRoundVideo() || currentMessageObject.type == MessageObject.TYPE_EMOJIS || currentMessageObject.getDialogId() == UserConfig.getInstance(currentAccount).getClientUserId() || !NaConfig.INSTANCE.getIosBookmarkBesideButton().Bool()) {
             bookmarkBesideRect.setEmpty();
             return;
         }

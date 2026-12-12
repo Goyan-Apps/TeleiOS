@@ -48,6 +48,8 @@ public final class StatusBarConfig {
     public static final String K_ENABLED = "sb_enabled";
     public static final String K_SHOW_CLOCK = "sb_show_clock";
     public static final String K_SHOW_BATTERY_PERCENT = "sb_show_battery_percent";
+    public static final String K_CLOCK_BOLD = "sb_clock_bold"; // 0 = regular, 1 = bold clock font
+    public static final String K_CLOCK_BOLD = "sb_clock_bold"; // 0 = regular, 1 = bold clock font
 
     // ---- icon visibility ----
     public static final String K_SHOW_CELLULAR = "sb_show_cellular";
@@ -113,6 +115,8 @@ public final class StatusBarConfig {
         d(K_ENABLED, 1);
         d(K_SHOW_CLOCK, 1);
         d(K_SHOW_BATTERY_PERCENT, 1);
+        d(K_CLOCK_BOLD, 0);
+        d(K_CLOCK_BOLD, 0);
         d(K_SHOW_CELLULAR, 1);
         d(K_SHOW_WIFI, 1);
         d(K_SHOW_SILENT, 1);

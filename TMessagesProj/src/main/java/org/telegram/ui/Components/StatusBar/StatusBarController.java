@@ -97,20 +97,56 @@ public final class StatusBarController implements StatusBarConfig.Listener {
 
     private void installOverlay() {
         if (overlay != null) {
-            updateOverlayVisibility();
-            return;
+            // a stale view can survive while the window content is rebuilt (theme/config
+            // change): re-attach it whenever it is no longer inside THIS window's content
+            if (overlay.getParent() instanceof FrameLayout
+                    && overlay.getRootView() == activity.getWindow().getDecorView()) {
+                updateOverlayVisibility();
+                return;
+            }
+            try {
+                ((FrameLayout) overlay.getParent()).removeView(overlay);
+            } catch (Throwable ignore) {}
+            overlay = null;
         }
         // android.R.id.content hosts the activity root; adding there puts the overlay
         // above every fragment container, bulletin and tab overlay.
-        FrameLayout root = (FrameLayout) activity.getWindow().getDecorView().findViewById(android.R.id.content);
-        if (root == null) {
+        View content = activity.getWindow().getDecorView().findViewById(android.R.id.content);
+        if (!(content instanceof FrameLayout)) {
+            // the content view can briefly be unavailable at the very start of onCreate:
+            // retry as soon as it exists instead of silently giving up for the session
+            scheduleInstallRetry();
             return;
         }
+        FrameLayout root = (FrameLayout) content;
         overlay = new StatusBarOverlayView(activity, false);
         root.addView(overlay, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
             android.view.Gravity.TOP));
+        overlay.bringToFront();
         updateOverlayVisibility();
+        overlay.post(this::updateOverlayVisibility);
+    }
+
+    /** Tele iOS — cold-launch guarantee: the bar renders on every launch, no Studio toggle needed. */
+    private void scheduleInstallRetry() {
+        try {
+            activity.getWindow().getDecorView().postDelayed(() -> {
+                if (activity == null || activity.isFinishing() || overlay != null) {
+                    return;
+                }
+                if (!StatusBarConfig.get().getBool(StatusBarConfig.K_ENABLED)) {
+                    return;
+                }
+                try {
+                    installOverlay();
+                } catch (Throwable t) {
+                    FileLog.e(t);
+                }
+            }, 120);
+        } catch (Throwable t) {
+            FileLog.e(t);
+        }
     }
 
     /**

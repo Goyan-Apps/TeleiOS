@@ -159,7 +159,8 @@ public class StatusBarOverlayView extends View implements StatusBarConfig.Listen
         textPaint.setColor(clockColor);
         textPaint.setTextSize(clockSize);
         textPaint.setTextAlign(Paint.Align.LEFT);
-        textPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        textPaint.setTypeface(Typeface.create("sans-serif-medium",
+            c.getBool(StatusBarConfig.K_CLOCK_BOLD) ? Typeface.BOLD : Typeface.NORMAL));
 
         // battery level text (Tele iOS): the bare number drawn INSIDE the battery body
         boolean showBatteryPercent = c.getBool(StatusBarConfig.K_SHOW_BATTERY_PERCENT)
@@ -343,12 +344,12 @@ public class StatusBarOverlayView extends View implements StatusBarConfig.Listen
         int color = c.iconColor(icon);
         switch (icon) {
             case StatusBarConfig.ICON_CELLULAR:
-                // Tele iOS — the network signal is always rendered completely full
-                StatusBarIconRenderer.drawCellular(canvas, x, centerY, size, color, 4, 0.28f);
+                // Tele iOS — real signal level (0..4) from the system; unknown/no-service = empty
+                StatusBarIconRenderer.drawCellular(canvas, x, centerY, size, color, Math.max(0, state.cellularBars), 0.28f);
                 break;
             case StatusBarConfig.ICON_WIFI:
                 StatusBarIconRenderer.drawWifi(canvas, x, centerY, size, color,
-                    state.wifiValidated ? 3 : 1, !state.wifiValidated);
+                    3, !state.wifiValidated);
                 break;
             case StatusBarConfig.ICON_SILENT:
                 StatusBarIconRenderer.drawSilent(canvas, x, centerY, size, color);

@@ -11699,6 +11699,7 @@
     <string name="SB_SectionGeneral">General</string>
     <string name="SB_EnableCustomStatusBar">Enable custom status bar</string>
     <string name="SB_ShowClock">Show clock</string>
+    <string name="SB_BoldClock">Bold Clock</string>
     <string name="SB_ShowBatteryPercent">Show battery percentage</string>
     <string name="SB_RestoreAndroidStatusBar">Restore Android status bar</string>
     <string name="SB_RestoreAndroidConfirm">This will disable the custom iOS status bar and restore the standard Android status bar.</string>
@@ -11751,7 +11752,7 @@
     <string name="SB_IconGPS">GPS / location</string>
     <string name="SB_ShowNetworkTech">Show network type (3G/4G/5G)</string>
     <string name="SB_ShowGPS">Show GPS / location arrow</string>
-    <string name="SB_BatteryPercentInfo">The percentage is drawn next to the battery glyph, iOS style.</string>
+    <string name="SB_BatteryPercentInfo">The percentage is drawn inside the battery glyph, iOS style.</string>
 
     <string name="SBC_StateConnecting">Connecting</string>
     <string name="SBC_StateProxy">Connect to proxy</string>
