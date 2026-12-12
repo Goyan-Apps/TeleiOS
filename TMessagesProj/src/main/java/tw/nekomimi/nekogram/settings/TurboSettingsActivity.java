@@ -159,6 +159,8 @@ public class TurboSettingsActivity extends BaseNekoXSettingsActivity implements 
 
     private final AbstractConfigCell headerChat = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.ChatSettings)));
     private final AbstractConfigCell hidePinnedMessagesBarRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHidePinnedMessagesBar()));
+    private final AbstractConfigCell iosBookmarkBesideButtonRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getIosBookmarkBesideButton()));
+    private final AbstractConfigCell jalaliCalendarRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getJalaliCalendar()));
     private final AbstractConfigCell dividerChat = cellGroup.appendCell(new ConfigCellDivider());
 
     private final AbstractConfigCell headerFolders = cellGroup.appendCell(new ConfigCellHeader(getString("FolderTabs")));
@@ -398,6 +400,11 @@ public class TurboSettingsActivity extends BaseNekoXSettingsActivity implements 
             }
             if (key.equals(NaConfig.INSTANCE.getDateFormatInBubble().getKey())) {
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
+            }
+            if (key.equals(NaConfig.INSTANCE.getJalaliCalendar().getKey())
+                    || key.equals(NaConfig.INSTANCE.getIosBookmarkBesideButton().getKey())) {
+                // Tele iOS — refresh open chats immediately (separator text + button visibility)
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.turboChatSettingsChanged);
             }
             if (key.equals(NaConfig.INSTANCE.getAvatarCorners().getKey())
                     || key.equals(NaConfig.INSTANCE.getSingleCornerRadius().getKey())) {

@@ -409,6 +409,7 @@ import me.vkryl.core.BitwiseUtils;
 import me.vkryl.core.reference.ReferenceList;
 
 import tw.nekomimi.nekogram.helpers.HiddenChatsHelper;
+import tw.nekomimi.nekogram.helpers.JalaliDateHelper;
 import tw.nekomimi.nekogram.BackButtonMenuRecent;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.filters.AyuFilter;
@@ -3188,6 +3189,7 @@ public class ChatActivity extends BaseFragment implements
         // na: unread count
         getNotificationCenter().addObserver(this, NotificationCenter.dialogsUnreadCounterChanged);
         getNotificationCenter().addObserver(this, NotificationCenter.hiddenChatsLocked);
+        NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.turboChatSettingsChanged);
 
         if (chatMode != MODE_SCHEDULED) {
             if (threadMessageId == 0) {
@@ -3715,6 +3717,7 @@ public class ChatActivity extends BaseFragment implements
         // na: unread count
         getNotificationCenter().removeObserver(this, NotificationCenter.dialogsUnreadCounterChanged);
         getNotificationCenter().removeObserver(this, NotificationCenter.hiddenChatsLocked);
+        NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.turboChatSettingsChanged);
 
         getNotificationCenter().removePostponeNotificationsCallback(postponeNotificationsWhileLoadingCallback);
         getMessagesController().setLastCreatedDialogId(dialog_id, chatMode == MODE_SCHEDULED, false);
@@ -10159,7 +10162,7 @@ public class ChatActivity extends BaseFragment implements
 
     private void putFilteredDate(int index, MessageObject baseMsg) {
         TLRPC.Message dateMsg = new TLRPC.TL_message();
-        dateMsg.message = LocaleController.formatDateChat(baseMsg.messageOwner.date);
+        dateMsg.message = JalaliDateHelper.formatChatDate(baseMsg.messageOwner.date);
         dateMsg.id = 0;
         Calendar calendar = Calendar.getInstance();
         calendar.setTimeInMillis(((long) baseMsg.messageOwner.date) * 1000);
@@ -22756,6 +22759,21 @@ public class ChatActivity extends BaseFragment implements
             finishFragment();
             return;
         }
+        if (id == NotificationCenter.turboChatSettingsChanged) {
+            // Tele iOS — recompute cached date-separator strings and rebind visible cells
+            for (int i = 0; i < messages.size(); i++) {
+                MessageObject mo = messages.get(i);
+                if (mo.isDateObject && mo.messageOwner != null) {
+                    String text = JalaliDateHelper.formatChatDate(mo.messageOwner.date);
+                    mo.messageOwner.message = text;
+                    mo.messageText = text;
+                }
+            }
+            if (chatAdapter != null) {
+                chatAdapter.notifyDataSetChanged();
+            }
+            updateVisibleRows();
+        }
         if (id == NotificationCenter.messagesDidLoad) {
             didReceivedNotification_messagesDidLoad(id, account, args);
         } else {
@@ -23423,10 +23441,10 @@ public class ChatActivity extends BaseFragment implements
                         if (obj.messageOwner.date == 0x7ffffffe) {
                             dateMsg.message = LocaleController.getString(R.string.MessageScheduledUntilOnline);
                         } else {
-                            dateMsg.message = LocaleController.formatString(R.string.MessageScheduledOn, LocaleController.formatDateChat(obj.messageOwner.date, true));
+                            dateMsg.message = LocaleController.formatString(R.string.MessageScheduledOn, JalaliDateHelper.formatChatDate(obj.messageOwner.date, true));
                         }
                     } else {
-                        dateMsg.message = LocaleController.formatDateChat(obj.messageOwner.date);
+                        dateMsg.message = JalaliDateHelper.formatChatDate(obj.messageOwner.date);
                     }
                     dateMsg.id = 0;
                     if (chatMode == MODE_SCHEDULED && obj.messageOwner.date == 0x7ffffffe) {
@@ -28346,10 +28364,10 @@ public class ChatActivity extends BaseFragment implements
                             if (obj.messageOwner.date == 0x7ffffffe) {
                                 dateMsg.message = LocaleController.getString(R.string.MessageScheduledUntilOnline);
                             } else {
-                                dateMsg.message = LocaleController.formatString(R.string.MessageScheduledOn, LocaleController.formatDateChat(obj.messageOwner.date, true));
+                                dateMsg.message = LocaleController.formatString(R.string.MessageScheduledOn, JalaliDateHelper.formatChatDate(obj.messageOwner.date, true));
                             }
                         } else {
-                            dateMsg.message = LocaleController.formatDateChat(obj.messageOwner.date);
+                            dateMsg.message = JalaliDateHelper.formatChatDate(obj.messageOwner.date);
                         }
                         dateMsg.id = 0;
                         Calendar calendar = Calendar.getInstance();

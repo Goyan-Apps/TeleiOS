@@ -24949,14 +24949,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             bookmarkBesideRect.setEmpty();
             return;
         }
-        // Tele iOS — 55dp glass circle with a 25dp white glyph, stacked directly on
-        // top of the forward button (reference layout); x is pinned so the big
-        // circle stays fully on screen beside the bubble. Layout mirrors the
-        // side-button formulas so the stack is stable across cell recycling and
-        // does not depend on the draw order of drawSideButton()
-        float bx = Math.min(backgroundDrawableRight + transitionParams.deltaRight + dp(8), getMeasuredWidth() - dp(58));
+        // Tele iOS — 40dp glass circle with a 22dp white glyph, stacked directly on
+        // top of the forward button (reference layout); x is pinned so the circle
+        // stays fully on screen beside the bubble. Layout mirrors the side-button
+        // formulas so the stack is stable across cell recycling and does not
+        // depend on the draw order of drawSideButton()
+        float bx = Math.min(backgroundDrawableRight + transitionParams.deltaRight + dp(8), getMeasuredWidth() - dp(42));
         if (isCompactLayout()) {
-            bx = Math.min(bx, getCompactRight() - dp(58));
+            bx = Math.min(bx, getCompactRight() - dp(42));
         }
         float by = layoutHeight + transitionParams.deltaBottom - dp(41);
         if (currentMessageObject.shouldDrawReactions() && !reactionsLayoutInBubble.isSmall) {
@@ -24967,17 +24967,17 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             by = sideMin;
         }
         if (drawSideButton != 0) {
-            by -= dp(59); // 55dp circle + 4dp gap above the forward button
+            by -= dp(44); // 40dp circle + 4dp gap above the forward button
         }
         if (by < dp(2)) {
             by = dp(2);
         }
-        if (bx < dp(2) || bx + dp(55) > getMeasuredWidth()) {
+        if (bx < dp(2) || bx + dp(40) > getMeasuredWidth()) {
             bookmarkBesideRect.setEmpty();
             return;
         }
-        bookmarkBesideCircleRect.set(bx, by, bx + dp(55), by + dp(55));
-        canvas.drawRoundRect(bookmarkBesideCircleRect, dp(27.5f), dp(27.5f), bookmarkBesideGlassPaint());
+        bookmarkBesideCircleRect.set(bx, by, bx + dp(40), by + dp(40));
+        canvas.drawRoundRect(bookmarkBesideCircleRect, dp(20f), dp(20f), bookmarkBesideGlassPaint());
         Drawable drawable;
         if (cachedIsBookmarked) {
             if (bookmarkBesideFilledDrawable == null) {
@@ -25002,12 +25002,13 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             return;
         }
         drawable.setAlpha(bookmarkBesidePressed ? 130 : 255);
-        int iconSize = dp(25);
-        float iconX = bx + (dp(55) - iconSize) / 2f;
-        float iconY = by + (dp(55) - iconSize) / 2f;
+        int iconSize = dp(22);
+        float iconX = bx + (dp(40) - iconSize) / 2f;
+        float iconY = by + (dp(40) - iconSize) / 2f;
         drawable.setBounds((int) iconX, (int) iconY, (int) (iconX + iconSize), (int) (iconY + iconSize));
         drawable.draw(canvas);
-        bookmarkBesideRect.set(bx - dp(6), by - dp(6), bx + dp(61), by + dp(61));
+        // 48dp minimum touch target centered on the 40dp visual circle
+        bookmarkBesideRect.set(bx - dp(4), by - dp(4), bx + dp(44), by + dp(44));
     }
 
     private static android.graphics.Paint bookmarkBesideGlassPaint() {

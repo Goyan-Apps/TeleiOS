@@ -179,6 +179,12 @@ object NaConfig {
             ConfigItem.configTypeBool,
             true
         )
+    val jalaliCalendar =
+        addConfig(
+            "JalaliCalendar",
+            ConfigItem.configTypeBool,
+            false
+        )
     val showRepeatAsCopy =
         addConfig(
             "RepeatAsCopy",

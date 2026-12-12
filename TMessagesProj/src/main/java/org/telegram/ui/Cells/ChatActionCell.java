@@ -170,6 +170,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import me.vkryl.core.BitwiseUtils;
 
 import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.helpers.JalaliDateHelper;
 
 public class ChatActionCell extends BaseCell implements DownloadController.FileDownloadProgressListener, NotificationCenter.NotificationCenterDelegate, IMessageCell {
     private final static boolean USE_PREMIUM_GIFT_LOCAL_STICKER = false;
@@ -593,10 +594,10 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
             if (date == 0x7ffffffe) {
                 newText = getString("MessageScheduledUntilOnline", R.string.MessageScheduledUntilOnline);
             } else {
-                newText = formatString("MessageScheduledOn", R.string.MessageScheduledOn, LocaleController.formatDateChat(date));
+                newText = formatString("MessageScheduledOn", R.string.MessageScheduledOn, JalaliDateHelper.formatChatDate(date));
             }
         } else {
-            newText = LocaleController.formatDateChat(date);
+            newText = JalaliDateHelper.formatChatDate(date);
         }
         customDate = date;
         if (customText != null && TextUtils.equals(newText, customText)) {
