@@ -1,22 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="AppIconClassic">کلاسیک</string>
-    <string name="AppIconBlueNight">شب آبی</string>
-    <string name="AppIconCarbon">کربن</string>
+    <string name="AppIconBlueNight">سبز</string>
+    <string name="AppIconCarbon">صورتی</string>
     <string name="AppIconGold">طلایی</string>
     <string name="EasterEggUnlockedToast">آیکون‌های مخفی باز شدند 🚀</string>
     <string name="EasterEggLockedToast">آیکون‌های مخفی دوباره قفل شدند</string>
     <string name="EasterEggTapsLeft_one">%1$d ضربه دیگر تا ایستر اگ</string>
     <string name="EasterEggTapsLeft_other">%1$d ضربه دیگر تا ایستر اگ</string>
-    <string name="AppIconSky">آسمان</string>
-    <string name="AppIconSunset">غروب</string>
+    <string name="AppIconSky">آبی</string>
+    <string name="AppIconSunset">سیاه</string>
     <string name="AppIconHexagon">شش‌ضلعی</string>
     <string name="AppIconNeon">نئون</string>
     <string name="AppIconMatrix">ماتریکس</string>
     <string name="AppIconSpace">فضا</string>
-    <string name="AppIconHalloween">هالووین</string>
-    <string name="AppIconPaperBox">جعبه کاغذی</string>
-    <string name="AppIconPaperFire">آتش کاغذی</string>
+    <string name="AppIconHalloween">زرد</string>
+    <string name="AppIconPaperBox">قرمز</string>
+    <string name="AppIconPaperFire">بنفش</string>
     <string name="AppIconPixel">پیکسل</string>
     <string name="AppIconGlitch">گلیچ</string>
     <string name="AppIconSectionStandard">استاندارد</string>

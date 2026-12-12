@@ -8805,7 +8805,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 presentFragment(new ProxyListActivity());
             };
         }
-        actionBarLayout.setTitleOverlayText(title, titleId, action);
+        // Tele iOS — connection-state texts (Connecting / Updating / Setup proxy /
+        // WaitingForNetwork) are disabled in the main header; always clear the overlay
+        actionBarLayout.setTitleOverlayText(null, 0, null);
     }
 
     public void hideVisibleActionMode() {

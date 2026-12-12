@@ -75,8 +75,8 @@ public final class StatusBarIconRenderer {
         float barWidth = maxH / 4.6f;
         float gap = barWidth * 0.55f;
         float dotR = Math.max(dp(0.6f), barWidth * 0.30f);
-        float dotGap = barWidth * 1.15f;
-        float glyphH = maxH + dotGap + dotR * 2f;
+        float dotGap = barWidth * 0.45f;
+        float glyphH = maxH + dotGap + dotR * 2f; // dots sit close under the bars
         float glyphTop = centerY - glyphH / 2f;
         float baseline = glyphTop + maxH;      // common bottom edge of the bars
         float dotCY = baseline + dotGap + dotR;

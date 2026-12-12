@@ -138,8 +138,15 @@ public class HeaderCenterStatusView extends FrameLayout implements NotificationC
         applyState(computeState(), true);
     }
 
-    /** Real app state — straight from ConnectionsManager and MessagesController. */
+    /**
+     * Tele iOS — the header always shows "Chats". Connection-state texts (Connecting /
+     * Updating / Connect to proxy / No network) are disabled by design and never render.
+     */
     public int computeState() {
+        return STATE_CHATS;
+    }
+
+    private int unusedRealState() {
         try {
             int cs = ConnectionsManager.getInstance(currentAccount).getConnectionState();
             switch (cs) {

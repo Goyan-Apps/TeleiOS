@@ -138,6 +138,11 @@ public class StatusBarOverlayView extends View implements StatusBarConfig.Listen
             state.gpsActive = true;
         } else {
             state = StatusBarStateProvider.get().getState();
+            // Tele iOS — the signal indicator is always completely full: an unknown
+            // level must never render as an empty icon (same rule as the preview)
+            if (state.cellularBars == StatusBarStateProvider.CELLULAR_UNKNOWN && !state.cellularAirplane) {
+                state.cellularBars = 4;
+            }
         }
 
         int width = getWidth();

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="AppIconClassic">Classic</string>
-    <string name="AppIconBlueNight">Blue Night</string>
-    <string name="AppIconCarbon">Carbon</string>
+    <string name="AppIconBlueNight">Green</string>
+    <string name="AppIconCarbon">Pink</string>
     <string name="AppIconGold">Gold</string>
     <string name="CallVideoFitMode">Video display mode</string>
     <string name="HiddenChatsNeutralContact">Hidden contact</string>
@@ -83,15 +83,15 @@
     <string name="EasterEggLockedToast">Hidden icons locked again</string>
     <string name="EasterEggTapsLeft_one">%1$d tap left until the easter egg</string>
     <string name="EasterEggTapsLeft_other">%1$d taps left until the easter egg</string>
-    <string name="AppIconSky">Sky</string>
-    <string name="AppIconSunset">Sunset</string>
+    <string name="AppIconSky">Blue</string>
+    <string name="AppIconSunset">Black</string>
     <string name="AppIconHexagon">Hexagon</string>
     <string name="AppIconNeon">Neon</string>
     <string name="AppIconMatrix">Matrix</string>
     <string name="AppIconSpace">Space</string>
-    <string name="AppIconHalloween">Halloween</string>
-    <string name="AppIconPaperBox">Paper Box</string>
-    <string name="AppIconPaperFire">Paper Fire</string>
+    <string name="AppIconHalloween">Yellow</string>
+    <string name="AppIconPaperBox">Red</string>
+    <string name="AppIconPaperFire">Purple</string>
     <string name="AppIconPixel">Pixel</string>
     <string name="AppIconGlitch">Glitch</string>
     <string name="AppIconSectionStandard">Standard</string>
