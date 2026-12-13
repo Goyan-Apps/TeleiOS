@@ -8884,6 +8884,13 @@ public class MessageObject {
         if (emojiOnlyCount >= 1 && totalAnimatedEmojiCount <= 100 && (emojiOnlyCount - totalAnimatedEmojiCount) < (SharedConfig.getDevicePerformanceClass() >= SharedConfig.PERFORMANCE_CLASS_HIGH ? 100 : 50) && (hasValidReplyMessageObject() || isForwarded())) {
             maxWidth = Math.min(maxWidth, (int) (generatedWithMinSize * .65f));
         }
+        // Tele iOS — user-adjustable bubble width cap (Turbo > Message Bubbles).
+        // This method is the single source of the text layout width, so the cap
+        // belongs here; ChatMessageCell's own maxWidth is only used for overlays.
+        int bubbleMaxPercent = NaConfig.INSTANCE.getBubbleMaxWidthPercent().Int();
+        if (bubbleMaxPercent > 0 && bubbleMaxPercent < 100) {
+            maxWidth = Math.min(maxWidth, (int) (generatedWithMinSize * (bubbleMaxPercent / 100f)));
+        }
         return maxWidth;
     }
 

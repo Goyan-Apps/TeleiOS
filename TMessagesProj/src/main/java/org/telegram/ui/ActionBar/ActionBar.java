@@ -1635,6 +1635,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             iosCapsuleLeft = (width - iosCapsuleWidth) / 2;
             chatAvatarContainer.iosCapsuleWidth = iosCapsuleWidth;
             chatAvatarContainer.iosCapsuleStart = iosCapsuleLeft;
+            // the classic glass path translates the container to hug its pill; in the
+            // fixed ios header that residue would push the texts out of the capsule
+            chatAvatarContainer.setTranslationX(0);
         } else {
             iosCapsuleLeft = 0;
             iosCapsuleWidth = 0;
@@ -2604,6 +2607,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         if (glassDrawable != null && !glassOnlyBack && drawGlassTitle && iosHeaderLayout && chatAvatarContainer != null) {
             // Tele iOS — the centered name/status capsule: fully rounded, same glass as
             // the back pill (width was clamped against the side reserves in onMeasure)
+            chatAvatarContainer.setTranslationX(0);
             int left = iosCapsuleLeft;
             int right = left + iosCapsuleWidth;
             glassDrawable.setBounds(left, t, right, b);

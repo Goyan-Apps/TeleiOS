@@ -607,6 +607,10 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             titleTextView.setGravity(enabled ? Gravity.CENTER_HORIZONTAL : Gravity.LEFT);
         }
         if (subtitleTextView != null) {
+            // Tele iOS — the status line must never paint outside the capsule:
+            // same clipped ping-pong marquee as the title
+            subtitleTextView.setScrollNonFitText(enabled);
+            subtitleTextView.setScrollPingPong(enabled);
             subtitleTextView.setGravity(enabled ? Gravity.CENTER_HORIZONTAL : Gravity.LEFT);
         }
         if (animatedSubtitleTextView != null) {
@@ -973,7 +977,20 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         }
         avatarImageView.layout(avatarLeft, 1 + viewTop, avatarLeft + avatarImageView.getMeasuredWidth(), 1 + viewTop + avatarImageView.getMeasuredHeight());
 
-        int l = leftPadding + (avatarImageView.getVisibility() == VISIBLE && !isCentered() ? dp(glassMode ? 49.66f : 55) : (isCentered() ? iosCapsuleStart + dp(10) : dp(glassMode ? 13 : 1))) + (isCentered() ? 0 : rightAvatarPadding);
+        int l;
+        if (isCentered()) {
+            // Tele iOS — derive the text region from the capsule the ActionBar draws.
+            // The pill is exactly centered on the screen, so compute its left edge
+            // locally from the measured width instead of trusting cross-component
+            // state (iosCapsuleStart or a translation left by the classic path);
+            // the texts then sit symmetric 10dp inside the capsule on both sides.
+            final int capsuleLeft = iosCapsuleWidth > 0
+                ? Math.max(dp(4), (getMeasuredWidth() - iosCapsuleWidth) / 2)
+                : iosCapsuleStart;
+            l = capsuleLeft + dp(10);
+        } else {
+            l = leftPadding + (avatarImageView.getVisibility() == VISIBLE ? dp(glassMode ? 49.66f : 55) : dp(glassMode ? 13 : 1)) + rightAvatarPadding;
+        }
         if (isPreviewMode() && isCentered()) {
             l += dp(AndroidUtilities.isTablet() ? 80 : 72) / 2;
         }
