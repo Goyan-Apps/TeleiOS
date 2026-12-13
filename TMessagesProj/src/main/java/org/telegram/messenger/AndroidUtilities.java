@@ -4802,7 +4802,13 @@ public class AndroidUtilities {
         statusTextView[0].setDisablePaddingsOffsetY(true);
         statusTextView[0].setPadding(dp(12.66f), dp(9.33f), dp(12.66f), dp(9.33f));
         final boolean[] checking = new boolean[1];
+        final Runnable[] startStatusCheck = new Runnable[1];
         statusTextView[0].setText(replaceSingleLink(getString(R.string.ProxyBottomSheetCheckStatus), Theme.getColor(Theme.key_chat_messageLinkIn), () -> {
+            if (startStatusCheck[0] != null) {
+                startStatusCheck[0].run();
+            }
+        }));
+        startStatusCheck[0] = () -> {
             if (checking[0]) return;
 
             final Runnable check = () -> {
@@ -4843,7 +4849,14 @@ public class AndroidUtilities {
                     .setNegativeButton(getString(R.string.Cancel), null)
                     .show();
             }
-        }));
+        };
+        // Tele iOS — the ping is measured automatically as soon as the dialog
+        // opens; the Check Status link stays available as a manual re-check
+        AndroidUtilities.runOnUIThread(() -> {
+            if (startStatusCheck[0] != null) {
+                startStatusCheck[0].run();
+            }
+        }, 350);
         if (!TextUtils.isEmpty(secret)) {
             final TableView.TableRowFullContent tableRow = tableView.addFullRow(getString(R.string.UseProxyTelegramInfo2));
             tableRow.setFilled(true);
@@ -4884,7 +4897,21 @@ public class AndroidUtilities {
             }
             dismiss.run();
         });
-        linearLayout.addView(buttonView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP | Gravity.FILL_HORIZONTAL, 14, 18, 14, 14));
+        // Tele iOS — Save next to Connect: stores the proxy in the proxy list
+        // without enabling it or switching the active connection
+        final LinearLayout buttonsRow = new LinearLayout(activity);
+        buttonsRow.setOrientation(LinearLayout.HORIZONTAL);
+        buttonsRow.addView(buttonView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 1f, Gravity.TOP | Gravity.FILL_HORIZONTAL, 0, 0, 6, 0));
+        final ButtonWithCounterView saveButtonView = new ButtonWithCounterView(activity, null).setRound();
+        saveButtonView.setText(getString(R.string.Save));
+        saveButtonView.setOnClickListener(v -> {
+            SharedConfig.addProxy(new SharedConfig.ProxyInfo(settings));
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxySettingsChanged);
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_SUCCESS, getString(R.string.ProxyAddedSuccess));
+            dismiss.run();
+        });
+        buttonsRow.addView(saveButtonView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 1f, Gravity.TOP | Gravity.FILL_HORIZONTAL, 6, 0, 0, 0));
+        linearLayout.addView(buttonsRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP | Gravity.FILL_HORIZONTAL, 14, 18, 14, 14));
 
         builder.show();
     }

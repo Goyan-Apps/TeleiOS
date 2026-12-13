@@ -42934,8 +42934,22 @@ public class ChatActivity extends BaseFragment implements
             }
             pendingSavedMessagesFwd.put(key, messageObject);
             AndroidUtilities.runOnUIThread(() -> pendingSavedMessagesFwd.remove(key), 60000);
+            // Tele iOS — an album is saved as one unit: every slide plus its caption
             ArrayList<MessageObject> messages = new ArrayList<>();
-            messages.add(messageObject);
+            if (messageObject.getGroupId() != 0) {
+                MessageObject.GroupedMessages groupedMessages = groupedMessagesMap.get(messageObject.getGroupId());
+                if (groupedMessages != null && !groupedMessages.messages.isEmpty()) {
+                    for (int a = groupedMessages.messages.size() - 1; a >= 0; a--) {
+                        MessageObject m = groupedMessages.messages.get(a);
+                        if (m != null && m.isSent()) {
+                            messages.add(m);
+                        }
+                    }
+                }
+            }
+            if (messages.isEmpty()) {
+                messages.add(messageObject);
+            }
             forwardMessages(messages, false, false, true, 0, savedDialogId, 0);
             android.widget.Toast.makeText(getContext(), "Message Forwarded to Saved Messages", android.widget.Toast.LENGTH_SHORT).show();
         }

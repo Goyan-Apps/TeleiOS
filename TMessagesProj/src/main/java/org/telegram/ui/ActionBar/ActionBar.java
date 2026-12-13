@@ -1629,11 +1629,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             }
             int leftReserve = dp(46) + dp(6) * 2 + backExtra + dp(6);
             int rightReserve = dp(46) + dp(18);
-            iosCapsuleWidth = Math.max(dp(60), Math.min((int) (width * 0.40f), width - leftReserve - rightReserve));
-            // the name/status capsule is EXACTLY centered on the screen (reference: 720px
-            // screenshots show the pill spanning 215..504px of 720 — dead center)
+            iosCapsuleWidth = Math.max(dp(60), Math.min((int) (width * 0.50f), width - leftReserve - rightReserve));
+            // the name/status capsule is EXACTLY centered on the screen, so its left
+            // and right margins are always equal (Tele iOS round 7: width 40% -> 50%)
             iosCapsuleLeft = (width - iosCapsuleWidth) / 2;
             chatAvatarContainer.iosCapsuleWidth = iosCapsuleWidth;
+            chatAvatarContainer.iosCapsuleStart = iosCapsuleLeft;
         } else {
             iosCapsuleLeft = 0;
             iosCapsuleWidth = 0;

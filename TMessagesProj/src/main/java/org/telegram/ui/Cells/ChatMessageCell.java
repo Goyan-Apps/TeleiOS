@@ -6613,7 +6613,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     drawSideButton = 2;
                 }
             }
-            drawBookmarkButton = drawSideButton == 2 && NaConfig.INSTANCE.getIosBookmarkButton().Bool();
+            drawBookmarkButton = drawSideButton == 2 && NaConfig.INSTANCE.getIosBookmarkButton().Bool() && bookmarkAllowedForChat();
             drawSummarizeButton = TranslateController.isSummarizable(messageObject);
             if (isCompactMode()) {
                 // no share/go-to side buttons in compact mode; comments and sponsored actions have no other entry point
@@ -7068,6 +7068,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 if (isCompactIn()) {
                     // matches MessageObject#getMaxMessageTextWidth: full chat width minus 16dp on each side
                     maxWidth = getCompactContentWidth();
+                }
+                // Tele iOS — user-adjustable bubble width cap (Turbo > Message Bubbles)
+                int bubbleMaxPercent = NaConfig.INSTANCE.getBubbleMaxWidthPercent().Int();
+                if (bubbleMaxPercent > 0 && bubbleMaxPercent < 100) {
+                    maxWidth = (int) (maxWidth * (bubbleMaxPercent / 100f));
                 }
                 drawName = drawAvatar || hasCompactNameAvatar() || isPinnedChat || isSavedChat && !messageObject.isOutOwner() && (messageObject.getSavedDialogId() < 0 || messageObject.getSavedDialogId() == UserObject.ANONYMOUS) || (messageObject.messageOwner.peer_id != null && messageObject.messageOwner.peer_id.channel_id != 0 && (!messageObject.isOutOwner() || messageObject.isSupergroup())) || messageObject.isImportedForward() && messageObject.messageOwner.fwd_from.from_id == null;
 
@@ -15997,7 +16002,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         // bookmark start
         boolean showBookmarkInTime = false;
         int senderNameColor = 0;
-        if (NaConfig.INSTANCE.getShowAddToBookmark().Bool()) {
+        if (NaConfig.INSTANCE.getShowAddToBookmark().Bool() && bookmarkAllowedForChat()) {
             boolean groupHasBookmark = false;
             if (currentMessagesGroup != null && currentMessagesGroup.messages != null && currentMessagesGroup.messages.size() > 1) {
                 final long dialogId = messageObject.getDialogId();
@@ -16011,6 +16016,13 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
             boolean isBookmarked = BookmarksHelper.isBookmarked(currentAccount, messageObject.getDialogId(), messageObject.getId());
             showBookmarkInTime = groupHasBookmark || (isBookmarked && (!shouldDrawNameLayoutForMessage(messageObject) || isSideMenuEnabled));
+            // Tele iOS — one bookmark marker per album: only the group's bottom cell
+            if (showBookmarkInTime && currentMessagesGroup != null && currentMessagesGroup.messages != null && currentMessagesGroup.messages.size() > 1 && currentPosition != null) {
+                final boolean lastCell = (currentPosition.flags & MessageObject.POSITION_FLAG_BOTTOM) != 0 && (currentPosition.flags & (messageObject.isOutOwner() ? MessageObject.POSITION_FLAG_LEFT : MessageObject.POSITION_FLAG_RIGHT)) != 0;
+                if (!lastCell) {
+                    showBookmarkInTime = false;
+                }
+            }
             if (showBookmarkInTime) {
                 senderNameColor = getSenderNameColor(isBookmarked);
             }
@@ -24949,6 +24961,22 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             bookmarkBesideRect.setEmpty();
             return;
         }
+        // Tele iOS — bookmark buttons live only on channel posts and bot chats;
+        // groups, discussion/comments threads and ordinary chats never show them
+        if (!bookmarkAllowedForChat()) {
+            bookmarkBesideRect.setEmpty();
+            return;
+        }
+        // Tele iOS — a media group (album) gets exactly ONE bookmark button, drawn
+        // on the cell that hosts the group's forward button (its bottom cell);
+        // tapping it saves every slide plus the caption to Saved Messages
+        if (currentMessagesGroup != null && currentMessagesGroup.messages != null && currentMessagesGroup.messages.size() > 1 && currentPosition != null) {
+            final boolean last = (currentPosition.flags & MessageObject.POSITION_FLAG_BOTTOM) != 0 && (currentPosition.flags & (currentMessageObject.isOutOwner() ? MessageObject.POSITION_FLAG_LEFT : MessageObject.POSITION_FLAG_RIGHT)) != 0;
+            if (!last) {
+                bookmarkBesideRect.setEmpty();
+                return;
+            }
+        }
         // Tele iOS — 40dp glass circle with a 22dp white glyph, stacked directly on
         // top of the forward button (reference layout); x is pinned so the circle
         // stays fully on screen beside the bubble. Layout mirrors the side-button
@@ -25009,6 +25037,26 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         drawable.draw(canvas);
         // 48dp minimum touch target centered on the 40dp visual circle
         bookmarkBesideRect.set(bx - dp(4), by - dp(4), bx + dp(44), by + dp(44));
+    }
+
+    // Tele iOS — bookmark quick actions are channel/bot-only: a real channel
+    // (isChannel && !megagroup, so discussion comments and groups are excluded)
+    // or a private bot chat. Saved Messages and reply chats never qualify.
+    private boolean bookmarkAllowedForChat() {
+        if (currentMessageObject == null) {
+            return false;
+        }
+        long chatId = currentMessageObject.getChatId();
+        if (chatId != 0) {
+            TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(chatId);
+            return chat != null && chat.isChannel && !chat.megagroup;
+        }
+        long dialogId = currentMessageObject.getDialogId();
+        if (dialogId > 0) {
+            TLRPC.User user = MessagesController.getInstance(currentAccount).getUser((int) dialogId);
+            return user != null && user.bot;
+        }
+        return false;
     }
 
     private static android.graphics.Paint bookmarkBesideGlassPaint() {

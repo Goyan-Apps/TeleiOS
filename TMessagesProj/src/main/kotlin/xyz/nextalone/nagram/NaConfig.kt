@@ -1627,6 +1627,14 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    // Tele iOS — cap the widest bubble (in % of the available chat width) so the
+    // forward / bookmark buttons never get pushed off screen
+    val bubbleMaxWidthPercent =
+        addConfig(
+            "BubbleMaxWidthPercent",
+            ConfigItem.configTypeInt,
+            100
+        )
     val disableComplexAnimations =
         addConfig(
             "DisableComplexAnimations",

@@ -120,6 +120,16 @@ public class TurboSettingsActivity extends BaseNekoXSettingsActivity implements 
             "24dp",
     }, new int[]{8, 10, 12, 14, 16, 18, 20, 24}, null));
     private final AbstractConfigCell bubbleTailOffRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBubbleTailOff(), getString(R.string.BubbleNoTailAbout), getString(R.string.BubbleNoTail)));
+    private final AbstractConfigCell bubbleMaxWidthRow = cellGroup.appendCell(new ConfigCellSelectBox("BubbleMaxWidth", NaConfig.INSTANCE.getBubbleMaxWidthPercent(), new String[]{
+            "100%",
+            "95%",
+            "90%",
+            "85%",
+            "80%",
+            "75%",
+            "70%",
+            "60%",
+    }, new int[]{100, 95, 90, 85, 80, 75, 70, 60}, null));
     private final AbstractConfigCell dividerBubbles = cellGroup.appendCell(new ConfigCellDivider());
 
     private final AbstractConfigCell headerAppIcon = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.AppIcon)));

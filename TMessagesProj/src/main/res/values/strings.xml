@@ -11764,6 +11764,8 @@
     <string name="BubbleDesign">Message Bubbles</string>
     <string name="BubbleNotchDepth">Notch between tail and bubble</string>
     <string name="BubbleNotchDepthAbout">Small recess where the tail meets the body of incoming and outgoing message bubbles</string>
+    <string name="BubbleMaxWidth">Max bubble width</string>
+    <string name="BubbleMaxWidthAbout">Caps how wide a bubble can get, so the forward and bookmark buttons stay visible</string>
     <string name="BubbleCornerRadius">Bubble corner roundness</string>
     <string name="BubbleCornerRadiusAbout">Applies to the three corners of the bubble (the corner that holds the tail is excluded)</string>
     <string name="BubbleNoTail">Remove bubble tails</string>
