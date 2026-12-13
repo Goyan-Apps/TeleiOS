@@ -56,6 +56,13 @@ public class Emoji {
     public static int bigImgSize;
     private static boolean inited = false;
     public static Paint placeholderPaint;
+    // Tele iOS — (page << 16 | index) -> asset path of custom replacement images
+    private final static HashMap<Integer, String> EMOJI_BITMAP_OVERRIDES = new HashMap<>();
+    static {
+        // 🇮🇷 U+1F1EE U+1F1F7 lives in EmojiData.data[7][113]
+        EMOJI_BITMAP_OVERRIDES.put((7 << 16) | 113, "emoji_custom/iran_flag.png");
+    }
+
     private final static int[] emojiCounts = new int[]{
         EmojiData.data[0].length,
         EmojiData.data[1].length,
@@ -149,7 +156,14 @@ public class Emoji {
             loadingEmoji[page][page2] = true;
             Utilities.globalQueue.postRunnable(() -> {
                 Bitmap bitmap = null;
-                if (NekoConfig.useSystemEmoji.Bool() || isSelectedEmojiPack) {
+                // Tele iOS — per-emoji bitmap override shipped in assets/emoji_custom:
+                // replaces the glyph for exactly one emoji in every mode (pack, font
+                // pack, system font), every size and every view
+                String customOverride = EMOJI_BITMAP_OVERRIDES.get((page << 16) | (page2 & 0xFFFF));
+                if (customOverride != null) {
+                    bitmap = loadBitmap(customOverride);
+                }
+                if (bitmap == null && (NekoConfig.useSystemEmoji.Bool() || isSelectedEmojiPack)) {
                     int emojiSize = 66;
                     bitmap = Bitmap.createBitmap(emojiSize, emojiSize, Bitmap.Config.ARGB_8888);
                     Canvas canvas = new Canvas(bitmap);
@@ -161,7 +175,7 @@ public class Emoji {
                             fixEmoji(EmojiData.data[page][page2]),
                             emojiSize
                     );
-                } else {
+                } else if (bitmap == null) {
                     try {
                         final EmojiPack emojiPack = EmojiPack.getInstance();
                         bitmap = emojiPack.getEmoji(page, page2);

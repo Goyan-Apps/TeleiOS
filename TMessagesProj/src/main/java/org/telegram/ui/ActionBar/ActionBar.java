@@ -1716,7 +1716,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     }
                 }
 
-                if (titleTextView[i] != null && titleTextView[i].getVisibility() != GONE) {
+                if (!iosHeaderOwnsText() && titleTextView[i] != null && titleTextView[i].getVisibility() != GONE) {
                     titleTextView[i].measure(MeasureSpec.makeMeasureSpec(availableWidth, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(24) + titleTextView[i].getPaddingTop() + titleTextView[i].getPaddingBottom(), MeasureSpec.AT_MOST));
                     if (centerScale) {
                         CharSequence text = titleTextView[i].getText();
@@ -1727,13 +1727,13 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                         titleTextView[i].setPivotY(0);
                     }
                 }
-                if (subtitleTextView != null && subtitleTextView.getVisibility() != GONE) {
+                if (!iosHeaderOwnsText() && subtitleTextView != null && subtitleTextView.getVisibility() != GONE) {
                     subtitleTextView.measure(MeasureSpec.makeMeasureSpec(availableWidth, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(20), MeasureSpec.AT_MOST));
                 }
                 if (additionalSubTitleOverlayContainer != null) {
                     additionalSubTitleOverlayContainer.measure(MeasureSpec.makeMeasureSpec(availableWidth, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST));
                 }
-                if (additionalSubtitleTextView != null && additionalSubtitleTextView.getVisibility() != GONE) {
+                if (!iosHeaderOwnsText() && additionalSubtitleTextView != null && additionalSubtitleTextView.getVisibility() != GONE) {
                     additionalSubtitleTextView.measure(MeasureSpec.makeMeasureSpec(availableWidth, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(20), MeasureSpec.AT_MOST));
                 }
             }
@@ -1752,15 +1752,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             if (child.getVisibility() == GONE || child == titleTextView[0] || child == titleTextView[1] || child == additionalSubTitleOverlayContainer || child == subtitleTextView || child == menu || child == backButtonImageView || child == additionalSubtitleTextView || child == avatarSearchImageView) {
                 continue;
             }
-            if (child == chatAvatarContainer && iosHeaderLayout) {
-                // Tele iOS — the container spans from the name capsule to the right
-                // edge; its internal layout puts the avatar at its right end, 6dp
-                // from the screen edge like the iPhone header
-                int span = Math.max(dp(60), getMeasuredWidth() - iosCapsuleLeft - dp(6));
-                child.measure(MeasureSpec.makeMeasureSpec(span, MeasureSpec.EXACTLY),
-                    MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.EXACTLY));
-                continue;
-            }
+            // Tele iOS — the container is a plain MATCH_PARENT child: measuring it
+            // narrower than the action bar desynced its internal geometry from the
+            // glass pill, which is laid out against the full action bar width
             measureChildWithMargins(child, widthMeasureSpec, 0, MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.EXACTLY), 0);
         }
     }
@@ -1794,7 +1788,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
 
         for (int i = 0; i < 2; i++) {
-            if (titleTextView[i] != null && titleTextView[i].getVisibility() != GONE) {
+            if (!iosHeaderOwnsText() && titleTextView[i] != null && titleTextView[i].getVisibility() != GONE) {
                 int textTop;
                 if (((fromBottom && i == 0) || (!fromBottom && i == 1)) && overlayTitleAnimation && titleAnimationRunning) {
                     textTop = (getCurrentActionBarHeight() - titleTextView[i].getTextHeight()) / 2;
@@ -1813,13 +1807,13 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             int textTop = getCurrentActionBarHeight() / 2 + (getCurrentActionBarHeight() / 2 - additionalSubTitleOverlayContainer.getMeasuredHeight()) / 2 - dp(2);
             additionalSubTitleOverlayContainer.layout(textLeft, additionalTop + textTop, textLeft + additionalSubTitleOverlayContainer.getMeasuredWidth(), additionalTop + textTop + additionalSubTitleOverlayContainer.getMeasuredHeight());
         }
-        if (subtitleTextView != null && subtitleTextView.getVisibility() != GONE) {
+        if (!iosHeaderOwnsText() && subtitleTextView != null && subtitleTextView.getVisibility() != GONE) {
             int textTop = getCurrentActionBarHeight() / 2 + (getCurrentActionBarHeight() / 2 - subtitleTextView.getTextHeight()) / 2 - dp(2);
             int titleLeft = isCentered() || centerTitleAndGlass ? (getMeasuredWidth() - subtitleTextView.getMeasuredWidth()) / 2 : textLeft;
             subtitleTextView.layout(titleLeft, additionalTop + textTop, titleLeft + subtitleTextView.getMeasuredWidth(), additionalTop + textTop + subtitleTextView.getTextHeight());
         }
 
-        if (additionalSubtitleTextView != null && additionalSubtitleTextView.getVisibility() != GONE) {
+        if (!iosHeaderOwnsText() && additionalSubtitleTextView != null && additionalSubtitleTextView.getVisibility() != GONE) {
             int textTop = getCurrentActionBarHeight() / 2 + (getCurrentActionBarHeight() / 2 - additionalSubtitleTextView.getTextHeight()) / 2 - dp(!AndroidUtilities.isTablet() && getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE ? 1 : 1);
 
             if (isCentered()) {
@@ -2542,6 +2536,13 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     public boolean doNotDrawGlassMenu;
     private boolean drawGlassTitle = true;
+
+    // Tele iOS — in the fixed header the ChatAvatarContainer owns the name/status
+    // texts (inside the centered capsule); the ActionBar's own title/subtitle must
+    // not be measured, laid out or drawn anywhere else in the bar
+    private boolean iosHeaderOwnsText() {
+        return iosHeaderLayout && chatAvatarContainer != null;
+    }
 
     public void setDrawGlassTitle(boolean draw) {
         if (drawGlassTitle != draw) {
