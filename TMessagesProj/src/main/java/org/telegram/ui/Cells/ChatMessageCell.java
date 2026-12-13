@@ -25049,11 +25049,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         long chatId = currentMessageObject.getChatId();
         if (chatId != 0) {
             TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(chatId);
-            return chat != null && chat.isChannel && !chat.megagroup;
+            return chat != null && org.telegram.tgnet.ChatObject.isChannel(chat) && !chat.megagroup;
         }
         long dialogId = currentMessageObject.getDialogId();
         if (dialogId > 0) {
-            TLRPC.User user = MessagesController.getInstance(currentAccount).getUser((int) dialogId);
+            TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(dialogId);
             return user != null && user.bot;
         }
         return false;
