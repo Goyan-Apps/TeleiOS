@@ -860,7 +860,12 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         if (iosHeaderMode && iosCapsuleWidth > 0) {
             textCap = Math.max(dp(40), iosCapsuleWidth - dp(20));
         } else {
-            textCap = availableWidth - padding;
+            // Tele iOS — the classic pill is capped at barWidth - dp(116)
+            // (ActionBar.checkAvatarContainerWidth) and wraps getVisualWidth()
+            // which adds the dp(70) avatar slot on top of the text width; the
+            // text must fit what the pill can allocate after that slot and the
+            // pill's internal paddings (p + dp(3) + p), or it spills out
+            textCap = Math.max(dp(40), headerBarWidth() - dp(116 + 70 + 21));
         }
         titleTextView.measure(MeasureSpec.makeMeasureSpec(textCap, iosHeaderMode ? MeasureSpec.EXACTLY : MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(24 + 8), MeasureSpec.AT_MOST));
         if (subtitleTextView != null) {
@@ -973,7 +978,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         int avatarLeft = 1 + leftPadding;
         if (isCentered()) {
             // Tele iOS — the avatar sits alone at the right edge, 6dp from the screen edge
-            avatarLeft = getWidth() - (iosHeaderMode ? 0 : leftPadding) - avatarImageView.getMeasuredWidth() - dp(iosHeaderMode ? 6 : 1);
+            avatarLeft = headerBarWidth() - (iosHeaderMode ? 0 : leftPadding) - avatarImageView.getMeasuredWidth() - dp(iosHeaderMode ? 6 : 1);
         }
         avatarImageView.layout(avatarLeft, 1 + viewTop, avatarLeft + avatarImageView.getMeasuredWidth(), 1 + viewTop + avatarImageView.getMeasuredHeight());
 
@@ -985,7 +990,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             // state (iosCapsuleStart or a translation left by the classic path);
             // the texts then sit symmetric 10dp inside the capsule on both sides.
             final int capsuleLeft = iosCapsuleWidth > 0
-                ? Math.max(dp(4), (getMeasuredWidth() - iosCapsuleWidth) / 2)
+                ? Math.max(dp(4), (headerBarWidth() - iosCapsuleWidth) / 2)
                 : iosCapsuleStart;
             l = capsuleLeft + dp(10);
         } else {
@@ -1996,6 +2001,15 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     }
 
     private ActionBar actionBar;
+
+    // Tele iOS — the pill the ActionBar draws is laid out in the action bar's
+    // coordinate space; the container itself can momentarily measure wider
+    // (e.g. during folder transitions), so every pill-derived geometry must
+    // use the bar width, never the container's own measured width
+    private int headerBarWidth() {
+        return actionBar != null && actionBar.getMeasuredWidth() > 0
+            ? actionBar.getMeasuredWidth() : getMeasuredWidth();
+    }
 
     public void setActionBar(ActionBar actionBar) {
         this.actionBar = actionBar;
