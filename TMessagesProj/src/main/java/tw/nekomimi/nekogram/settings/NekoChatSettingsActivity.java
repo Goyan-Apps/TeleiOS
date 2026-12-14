@@ -24,6 +24,8 @@ import androidx.recyclerview.widget.RecyclerView;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.MediaController;
+import org.telegram.messenger.MediaDataController;
+import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.ActionBarMenu;
@@ -112,6 +114,13 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
         add(new ConfigCellCheckBox(NaConfig.INSTANCE.getPremiumItemBoosts()));
     }}, null));
     ArrayList<ConfigCellCheckBox> premiumElementsRows = ((ConfigCellTextCheck2) premiumElementsToggleRow).getCheckBox();
+    private final AbstractConfigCell localPremiumEmojiRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getLocalPremiumEmoji(), getString(R.string.LocalPremiumEmojiHint)));
+    private final AbstractConfigCell localPremiumEmojiModeRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getLocalPremiumEmojiMode(), new String[]{
+            getString(R.string.LocalPremiumEmojiChecks),
+            getString(R.string.LocalPremiumEmojiStars),
+            getString(R.string.LocalPremiumEmojiBoth),
+            getString(R.string.LocalPremiumEmojiAll)
+    }, null));
     private final AbstractConfigCell unreadBadgeOnBackButton = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.unreadBadgeOnBackButton));
     private final AbstractConfigCell sendCommentAfterForwardRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.sendCommentAfterForward));
     private final AbstractConfigCell useChatAttachMediaMenuRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.useChatAttachMediaMenu, getString(R.string.UseChatAttachEnterMenuNotice)));
@@ -522,6 +531,13 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
 
         // Cells: Set OnSettingChanged Callbacks
         cellGroup.callBackSettingsChanged = (key, newValue) -> {
+            if (key.equals(NaConfig.INSTANCE.getLocalPremiumEmoji().getKey()) || key.equals(NaConfig.INSTANCE.getLocalPremiumEmojiMode().getKey())) {
+                if (NaConfig.INSTANCE.getLocalPremiumEmoji().Bool()) {
+                    // make sure the official AnimatedEmojies set is loaded so the
+                    // local premium substitution can resolve documents
+                    MediaDataController.getInstance(UserConfig.selectedAccount).loadStickers(MediaDataController.TYPE_EMOJI, false, false, false);
+                }
+            }
             if (key.equals(NekoConfig.disableProximityEvents.getKey())) {
                 MediaController.getInstance().recreateProximityWakeLock();
             } else if (key.equals(NekoConfig.showSeconds.getKey())) {

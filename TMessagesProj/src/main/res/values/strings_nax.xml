@@ -336,6 +336,13 @@
     <string name="TranslatorWithOriginalTextOn">On</string>
     <string name="CenterActionBarTitleOn">On</string>
     <string name="CenterActionBarTitleOff">Off</string>
+    <string name="LocalPremiumEmoji">Local premium emoji</string>
+    <string name="LocalPremiumEmojiHint">local only · animated checkmarks &amp; stars in your own outgoing messages</string>
+    <string name="LocalPremiumEmojiMode">Animated emoji selection</string>
+    <string name="LocalPremiumEmojiChecks">Checkmarks (✔️ ✅ ☑️)</string>
+    <string name="LocalPremiumEmojiStars">Stars (⭐ 🌟 ✨ 💫)</string>
+    <string name="LocalPremiumEmojiBoth">Checkmarks + stars</string>
+    <string name="LocalPremiumEmojiAll">All animated emoji</string>
     <string name="TabletModeOn">On</string>
     <string name="TabletModeOff">Off</string>
     <string name="HideDialogsSearchField">Hide Search Box</string>

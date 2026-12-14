@@ -322,6 +322,13 @@
     <string name="TranslatorWithOriginalTextOn">روشن</string>
     <string name="CenterActionBarTitleOn">روشن</string>
     <string name="CenterActionBarTitleOff">خاموش</string>
+    <string name="LocalPremiumEmoji">ایموجی پرمیوم محلی</string>
+    <string name="LocalPremiumEmojiHint">فقط برای خودتان · تیک و ستاره‌های متحرک در پیام‌های ارسالی خودتان</string>
+    <string name="LocalPremiumEmojiMode">انتخاب ایموجی متحرک</string>
+    <string name="LocalPremiumEmojiChecks">تیک‌ها (✔️ ✅ ☑️)</string>
+    <string name="LocalPremiumEmojiStars">ستاره‌ها (⭐ 🌟 ✨ 💫)</string>
+    <string name="LocalPremiumEmojiBoth">تیک‌ها + ستاره‌ها</string>
+    <string name="LocalPremiumEmojiAll">همه ایموجی‌های متحرک</string>
     <string name="TabletModeOn">روشن</string>
     <string name="TabletModeOff">خاموش</string>
     <string name="HideDialogsSearchField">مخفی کردن کادر جستجو</string>

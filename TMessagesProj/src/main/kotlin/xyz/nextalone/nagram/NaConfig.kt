@@ -1008,6 +1008,18 @@ object NaConfig {
             ConfigItem.configTypeInt,
             1 // 0: off; 1: always on; 2: settings only; 3: chats only
         )
+    val localPremiumEmoji =
+        addConfig(
+            "LocalPremiumEmoji",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val localPremiumEmojiMode =
+        addConfig(
+            "LocalPremiumEmojiMode",
+            ConfigItem.configTypeInt,
+            2 // 0: checkmarks; 1: stars; 2: checkmarks + stars; 3: all animated emoji
+        )
     val hideArchive =
         addConfig(
             "HideArchive",

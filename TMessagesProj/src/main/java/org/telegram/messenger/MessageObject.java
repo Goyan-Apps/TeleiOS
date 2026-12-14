@@ -2133,6 +2133,7 @@ public class MessageObject {
             int[] emojiOnly = allowsBigEmoji() ? new int[1] : null;
             messageText = Emoji.replaceEmoji(messageText, paint.getFontMetricsInt(), false, emojiOnly);
             messageText = replaceAnimatedEmoji(messageText, paint.getFontMetricsInt());
+            applyLocalPremiumEmoji();
             if (emojiOnly != null && emojiOnly[0] > 1) {
                 replaceEmojiToLottieFrame(messageText, emojiOnly);
             }
@@ -3711,6 +3712,7 @@ public class MessageObject {
         int[] emojiOnly = allowsBigEmoji() ? new int[1] : null;
         messageText = Emoji.replaceEmoji(messageText, paint.getFontMetricsInt(), false, emojiOnly);
         messageText = replaceAnimatedEmoji(messageText, paint.getFontMetricsInt());
+        applyLocalPremiumEmoji();
         if (emojiOnly != null && emojiOnly[0] > 1) {
             replaceEmojiToLottieFrame(messageText, emojiOnly);
         }
@@ -4005,6 +4007,7 @@ public class MessageObject {
         messageText = Emoji.replaceEmoji(messageText, paint.getFontMetricsInt(), false, emojiOnly);
         messageText = replaceAnimatedEmoji(messageText, entities, paint.getFontMetricsInt());
         messageText = MessageHelper.zalgoFilter(messageText);
+        applyLocalPremiumEmoji();
         if (emojiOnly != null && emojiOnly[0] > 1) {
             replaceEmojiToLottieFrame(messageText, emojiOnly);
         }
@@ -7132,6 +7135,7 @@ public class MessageObject {
             int[] emojiOnly = allowsBigEmoji() ? new int[1] : null;
             messageText = Emoji.replaceEmoji(messageText, paint.getFontMetricsInt(), false, emojiOnly);
             messageText = replaceAnimatedEmoji(messageText, paint.getFontMetricsInt());
+            applyLocalPremiumEmoji();
             if (emojiOnly != null && emojiOnly[0] > 1) {
                 replaceEmojiToLottieFrame(messageText, emojiOnly);
             }
@@ -8279,6 +8283,68 @@ public class MessageObject {
             return addEntitiesToText(text, entities, isOutOwner(), true, photoViewer, useManualParse);
         } else {
             return addEntitiesToText(text, MessageHelper.getEntitiesForText(this, text, summarized), isOutOwner(), true, photoViewer, useManualParse);
+        }
+    }
+
+    // Tele iOS — local premium emoji: render standard emoji in the user's OWN
+    // outgoing messages with their official animated (premium-style) versions
+    // from the public AnimatedEmojies set. Purely local: the message text and
+    // its entities are never modified, so other clients keep seeing the plain
+    // emoji. The selection lives in NaConfig and therefore survives restarts.
+    private void applyLocalPremiumEmoji() {
+        if (!NaConfig.INSTANCE.getLocalPremiumEmoji().Bool()) {
+            return;
+        }
+        if (!isOutOwner() || !(messageText instanceof Spannable)) {
+            return;
+        }
+        int mode = NaConfig.INSTANCE.getLocalPremiumEmojiMode().Int();
+        Spannable spannable = (Spannable) messageText;
+        Emoji.EmojiSpan[] spans = spannable.getSpans(0, spannable.length(), Emoji.EmojiSpan.class);
+        if (spans == null || spans.length == 0) {
+            return;
+        }
+        boolean animatedSetRequested = false;
+        for (int i = 0; i < spans.length; ++i) {
+            Emoji.EmojiSpan span = spans[i];
+            if (span == null || span.emoji == null) {
+                continue;
+            }
+            String bare = span.emoji.toString().replace("\uFE0F", "");
+            boolean match;
+            if (mode == 3) {
+                match = true;
+            } else if (mode == 1) {
+                match = bare.equals("⭐") || bare.equals("🌟") || bare.equals("✨") || bare.equals("💫");
+            } else if (mode == 0) {
+                match = bare.equals("✔") || bare.equals("✅") || bare.equals("☑");
+            } else {
+                match = bare.equals("✔") || bare.equals("✅") || bare.equals("☑")
+                    || bare.equals("⭐") || bare.equals("🌟") || bare.equals("✨") || bare.equals("💫");
+            }
+            if (!match) {
+                continue;
+            }
+            TLRPC.Document document = MediaDataController.getInstance(currentAccount).getEmojiAnimatedSticker(span.emoji);
+            if (document == null) {
+                // the official animated emoji set is not loaded (yet) — request it
+                // once; the emoji stays plain until the set arrives and the
+                // layout is rebuilt
+                if (!animatedSetRequested) {
+                    animatedSetRequested = true;
+                    MediaDataController.getInstance(currentAccount).loadStickers(MediaDataController.TYPE_EMOJI, false, false, false);
+                }
+                continue;
+            }
+            int start = spannable.getSpanStart(span);
+            int end = spannable.getSpanEnd(span);
+            if (start < 0 || end <= start || end > spannable.length()) {
+                continue;
+            }
+            spannable.removeSpan(span);
+            AnimatedEmojiSpan animatedSpan = new AnimatedEmojiSpan(document, span.fontMetrics);
+            animatedSpan.standard = true;
+            spannable.setSpan(animatedSpan, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
     }
 
