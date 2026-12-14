@@ -87,6 +87,14 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
         (input) -> input.isEmpty() ? (String) NaConfig.INSTANCE.getCustomTitle().defaultValue : input));
     private final AbstractConfigCell folderNameAsTitleRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getFolderNameAsTitle()));
     private final AbstractConfigCell customTitleUserNameRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getCustomTitleUserName()));
+    private final AbstractConfigCell nameBadgeRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getNameBadgeEnabled(), getString(R.string.NameBadgeHint)));
+    private final AbstractConfigCell nameBadgeTypeRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getNameBadgeType(), new String[]{
+            getString(R.string.NameBadgeBlue),
+            getString(R.string.NameBadgeGold),
+            getString(R.string.NameBadgeGray),
+            getString(R.string.NameBadgeStarGold),
+            getString(R.string.NameBadgeStarPurple)
+    }, null));
     private final AbstractConfigCell disableNumberRoundingRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableNumberRounding, "4.8K -> 4777"));
     private final AbstractConfigCell preferCommonGroupsTabRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getPreferCommonGroupsTab(), getString(R.string.PreferCommonGroupsTabNotice)));
     private final AbstractConfigCell usePersianCalendarRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.usePersianCalendar));

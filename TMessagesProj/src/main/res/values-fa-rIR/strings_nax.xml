@@ -329,6 +329,15 @@
     <string name="LocalPremiumEmojiStars">ستاره‌ها (⭐ 🌟 ✨ 💫)</string>
     <string name="LocalPremiumEmojiBoth">تیک‌ها + ستاره‌ها</string>
     <string name="LocalPremiumEmojiAll">همه ایموجی‌های متحرک</string>
+    <string name="NameBadgeEnabled">نشان کنار اسم</string>
+    <string name="NameBadgeHint">فقط برای خودتان · نشان تأیید کنار نام خودتان</string>
+    <string name="NameBadgeType">استایل نشان</string>
+    <string name="NameBadgeBlue">تیک آبی</string>
+    <string name="NameBadgeGold">تیک طلایی</string>
+    <string name="NameBadgeGray">تیک خاکستری</string>
+    <string name="NameBadgeStarGold">ستاره طلایی</string>
+    <string name="NameBadgeStarPurple">ستاره بنفش</string>
+    <string name="TeleIosForwardedToSaved">پیام به پیام‌های ذخیره‌شده فوروارد شد</string>
     <string name="TabletModeOn">روشن</string>
     <string name="TabletModeOff">خاموش</string>
     <string name="HideDialogsSearchField">مخفی کردن کادر جستجو</string>

@@ -11792,6 +11792,25 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return lockIconDrawable;
     }
 
+    // Tele iOS — the local name badge: the verified seal + check re-tinted for
+    // the golden/gray variants, or the premium star for the star variants
+    private Drawable getLocalNameBadgeDrawable() {
+        int type = NaConfig.INSTANCE.getNameBadgeType().Int();
+        if (type == 3 || type == 4) {
+            Drawable star = ContextCompat.getDrawable(getParentActivity(), R.drawable.msg_premium_liststar).mutate();
+            star.setColorFilter(type == 3 ? 0xFFFFB626 : 0xFFA855F7, PorterDuff.Mode.SRC_IN);
+            return star;
+        }
+        Drawable area = Theme.profile_verifiedDrawable.getConstantState().newDrawable().mutate();
+        Drawable check = Theme.profile_verifiedCheckDrawable.getConstantState().newDrawable().mutate();
+        if (type == 1) {
+            area.setColorFilter(0xFFFFB626, PorterDuff.Mode.SRC_IN);
+        } else if (type == 2) {
+            area.setColorFilter(0xFF8C939D, PorterDuff.Mode.SRC_IN);
+        }
+        return new CombinedDrawable(area, check);
+    }
+
     private Drawable getVerifiedCrossfadeDrawable() {
         if (verifiedCrossfadeDrawable == null) {
             verifiedDrawable = Theme.profile_verifiedDrawable.getConstantState().newDrawable().mutate();
@@ -12139,6 +12158,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 } else {
                     nameTextView.setRightDrawable2(null);
                     nameTextViewRightDrawable2ContentDescription = null;
+                }
+                // Tele iOS — local name badge: a locally-selected verified-style
+                // badge next to the OWN name on the profile page. Purely local
+                // (only this device shows it) and persisted in NaConfig.
+                if (user.id == getUserConfig().clientUserId && NaConfig.INSTANCE.getNameBadgeEnabled().Bool()) {
+                    nameTextView.setRightDrawable2(getLocalNameBadgeDrawable());
+                    nameTextViewRightDrawable2ContentDescription = LocaleController.getString(R.string.AccDescrVerified);
                 }
                 if (user != null && !MessagesController.isSupportUser(user) && DialogObject.getEmojiStatusDocumentId(user.emoji_status) != 0) {
                     rightIconIsStatus = true;

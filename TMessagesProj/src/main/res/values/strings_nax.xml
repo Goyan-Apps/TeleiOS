@@ -343,6 +343,15 @@
     <string name="LocalPremiumEmojiStars">Stars (⭐ 🌟 ✨ 💫)</string>
     <string name="LocalPremiumEmojiBoth">Checkmarks + stars</string>
     <string name="LocalPremiumEmojiAll">All animated emoji</string>
+    <string name="NameBadgeEnabled">Name badge</string>
+    <string name="NameBadgeHint">local only · verified-style badge next to your own name</string>
+    <string name="NameBadgeType">Badge style</string>
+    <string name="NameBadgeBlue">Blue check</string>
+    <string name="NameBadgeGold">Golden check</string>
+    <string name="NameBadgeGray">Gray check</string>
+    <string name="NameBadgeStarGold">Golden star</string>
+    <string name="NameBadgeStarPurple">Purple star</string>
+    <string name="TeleIosForwardedToSaved">Message forwarded to Saved Messages</string>
     <string name="TabletModeOn">On</string>
     <string name="TabletModeOff">Off</string>
     <string name="HideDialogsSearchField">Hide Search Box</string>

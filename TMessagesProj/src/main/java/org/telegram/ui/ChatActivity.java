@@ -42951,7 +42951,10 @@ public class ChatActivity extends BaseFragment implements
                 messages.add(messageObject);
             }
             forwardMessages(messages, false, false, true, 0, savedDialogId, 0);
-            android.widget.Toast.makeText(getContext(), "Message Forwarded to Saved Messages", android.widget.Toast.LENGTH_SHORT).show();
+            // Tele iOS — the save confirmation shows as an in-app bulletin
+            BulletinFactory.of(ChatActivity.this)
+                .createSimpleBulletin(R.raw.done, LocaleController.getString(R.string.TeleIosForwardedToSaved))
+                .show();
         }
 
         @Override

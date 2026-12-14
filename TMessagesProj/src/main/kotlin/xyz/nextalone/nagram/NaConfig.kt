@@ -1020,6 +1020,18 @@ object NaConfig {
             ConfigItem.configTypeInt,
             2 // 0: checkmarks; 1: stars; 2: checkmarks + stars; 3: all animated emoji
         )
+    val nameBadgeEnabled =
+        addConfig(
+            "NameBadgeEnabled",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val nameBadgeType =
+        addConfig(
+            "NameBadgeType",
+            ConfigItem.configTypeInt,
+            0 // 0: blue check; 1: golden check; 2: gray check; 3: gold star; 4: purple star
+        )
     val hideArchive =
         addConfig(
             "HideArchive",
