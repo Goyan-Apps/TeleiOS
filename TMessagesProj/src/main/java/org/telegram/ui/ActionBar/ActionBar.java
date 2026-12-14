@@ -1856,8 +1856,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             final int verticalGravity = gravity & Gravity.VERTICAL_GRAVITY_MASK;
 
             if (child == chatAvatarContainer && iosHeaderLayout) {
-                int childTop2 = lp.topMargin;
-                child.layout(iosCapsuleLeft, childTop2, iosCapsuleLeft + child.getMeasuredWidth(), childTop2 + child.getMeasuredHeight());
+                // Tele iOS — the container spans the FULL bar width (MATCH_PARENT)
+                // and positions its texts around the screen-centered capsule by
+                // itself. Laying it at iosCapsuleLeft (classic wrap-content
+                // behavior) double-shifted everything right by the capsule's left
+                // margin: texts landed outside the pill and the avatar off-screen.
+                child.layout(lp.leftMargin, lp.topMargin, lp.leftMargin + child.getMeasuredWidth(), lp.topMargin + child.getMeasuredHeight());
                 continue;
             }
 
