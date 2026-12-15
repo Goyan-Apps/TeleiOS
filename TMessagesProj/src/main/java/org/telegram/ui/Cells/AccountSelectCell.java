@@ -138,7 +138,11 @@ public class AccountSelectCell extends FrameLayout {
         textView.setText(ContactsController.formatName(user.first_name, user.last_name));
         imageView.getImageReceiver().setCurrentAccount(account);
         imageView.setForUserOrChat(user, avatarDrawable);
-        checkImageView.setVisibility(check && account == UserConfig.selectedAccount ? VISIBLE : INVISIBLE);
+        // Tele iOS — cells built with hasInfo=true have no checkImageView; guard
+        // instead of crashing (HiddenAccountsActivity uses the info layout)
+        if (checkImageView != null) {
+            checkImageView.setVisibility(check && account == UserConfig.selectedAccount ? VISIBLE : INVISIBLE);
+        }
     }
 
     public int getAccountNumber() {
