@@ -4,7 +4,8 @@ import android.content.Context;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -103,6 +104,7 @@ public class HiddenAccountsActivity extends BaseFragment {
 
         for (int a = 0; a < hiddenAccounts.size(); a++) {
             final int account = hiddenAccounts.get(a);
+            FrameLayout row = new FrameLayout(context);
             AccountSelectCell cell = new AccountSelectCell(context, true);
             cell.setAccount(account, false);
             cell.setOnClickListener(v -> {
@@ -111,16 +113,23 @@ public class HiddenAccountsActivity extends BaseFragment {
                     finishFragment();
                 }
             });
-            listLayout.addView(cell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+            row.addView(cell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
-            AlertDialog.AlertDialogCell unhide = new AlertDialog.AlertDialogCell(context, null);
-            unhide.setTextAndIcon(LocaleController.getString(R.string.HiddenAccountsUnhide), R.drawable.msg_archive);
-            unhide.setOnClickListener(v -> {
+            // Tele iOS — an inline Unhide button on every hidden-account row:
+            // removes the account from the hidden registry and moves it back to
+            // the visible section below
+            ImageView unhideButton = new ImageView(context);
+            unhideButton.setImageResource(R.drawable.msg_stories_myhide);
+            unhideButton.setScaleType(ImageView.ScaleType.CENTER);
+            unhideButton.setBackground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector), 0, 0));
+            unhideButton.setContentDescription(LocaleController.getString(R.string.HiddenAccountsUnhide));
+            unhideButton.setOnClickListener(v -> {
                 PasscodeHelper.setHideAccount(account, false);
                 getNotificationCenter().postNotificationName(NotificationCenter.mainUserInfoChanged);
                 rebuildRows();
             });
-            listLayout.addView(unhide, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+            row.addView(unhideButton, LayoutHelper.createFrame(52, LayoutHelper.MATCH_PARENT, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 4, 0));
+            listLayout.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
         }
 
         if (!visibleAccounts.isEmpty()) {
@@ -182,9 +191,7 @@ public class HiddenAccountsActivity extends BaseFragment {
     @Override
     public void onResume() {
         super.onResume();
-        if (getParentActivity() != null) {
-            getParentActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        }
+        // Tele iOS — screenshots are allowed on this screen (no FLAG_SECURE)
         if (!unlocked) {
             // re-lock: leaving the section, backgrounding or inactivity always returns here
             if (getParentActivity() != null) {
@@ -202,8 +209,5 @@ public class HiddenAccountsActivity extends BaseFragment {
     public void onPause() {
         super.onPause();
         unlocked = false;
-        if (getParentActivity() != null) {
-            getParentActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        }
     }
 }

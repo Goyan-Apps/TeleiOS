@@ -92,8 +92,12 @@ public class PasscodeHelper {
         return Integer.MAX_VALUE - 1;
     }
 
+    // Tele iOS — an account counts as hidden only while the hidden-accounts
+    // area PIN exists (stored on the sentinel slot); the flag itself is per
+    // account. Checking the TARGET account's own passcode here never matched,
+    // so hidden accounts stayed visible in every account list.
     public static boolean isAccountHidden(int account) {
-        return hasPasscodeForAccount(account) && preferences.getBoolean("hide" + account, false);
+        return hasPasscodeForAccount(hiddenAccountsPinAccount()) && preferences.getBoolean("hide" + account, false);
     }
 
     public static void setAccountAllowPanic(int account, boolean panic) {
