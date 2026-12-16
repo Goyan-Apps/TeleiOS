@@ -35,6 +35,7 @@ import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 
 import tw.nekomimi.nekogram.helpers.HiddenChatsHelper;
+import tw.nekomimi.nekogram.helpers.PasscodeHelper;
 
 public class HiddenChatsPasscodeDialog extends Dialog {
 
@@ -47,6 +48,7 @@ public class HiddenChatsPasscodeDialog extends Dialog {
     private final String confirmSubtitle;
     private final boolean pinOnly;
     private final boolean setupMode;
+    private boolean areaPin;
     private final Runnable onSuccess;
     private final Consumer<String> onPinSet;
     private final TextView subtitleView;
@@ -73,6 +75,18 @@ public class HiddenChatsPasscodeDialog extends Dialog {
 
     public HiddenChatsPasscodeDialog(@NonNull Context context, String subtitle, Runnable onSuccess, boolean pinOnly) {
         this(context, subtitle, null, null, onSuccess, pinOnly);
+    }
+
+    /**
+     * Tele iOS — hidden-ACCOUNTS area mode. The area PIN is ONE global code
+     * stored on the sentinel slot (PasscodeHelper.hiddenAccountsPinAccount())
+     * and works from every account; verification below reads that slot instead
+     * of the per-account hidden-chats pin, which previously locked entry to the
+     * first account.
+     */
+    public HiddenChatsPasscodeDialog(@NonNull Context context, String subtitle, Runnable onSuccess, boolean pinOnly, boolean areaPin) {
+        this(context, subtitle, null, null, onSuccess, pinOnly);
+        this.areaPin = areaPin;
     }
 
     private HiddenChatsPasscodeDialog(@NonNull Context context, String subtitle, String confirmSubtitle, Consumer<String> onPinSet, Runnable onSuccess, boolean pinOnly) {
@@ -146,7 +160,7 @@ public class HiddenChatsPasscodeDialog extends Dialog {
             fingerprintView.setOnClickListener(v -> checkFingerprint());
             fingerprintView.setVisibility(View.GONE);
             contentView.addView(fingerprintView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 0, 8, 0, 0));
-            if (!pinOnly && HiddenChatsHelper.isFingerprintEnabled(account)) {
+            if (!pinOnly && !areaPin && HiddenChatsHelper.isFingerprintEnabled(account)) {
                 try {
                     if (BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS) {
                         fingerprintView.setVisibility(View.VISIBLE);
@@ -241,7 +255,10 @@ public class HiddenChatsPasscodeDialog extends Dialog {
             showConfirmMismatch();
             return;
         }
-        if (HiddenChatsHelper.checkPin(pin, account)) {
+        boolean verified = areaPin
+            ? PasscodeHelper.checkPasscode(pin, PasscodeHelper.hiddenAccountsPinAccount())
+            : HiddenChatsHelper.checkPin(pin, account);
+        if (verified) {
             succeeded();
             return;
         }
@@ -365,7 +382,7 @@ public class HiddenChatsPasscodeDialog extends Dialog {
         params.gravity = Gravity.FILL;
         params.dimAmount = 0;
         params.flags &= ~WindowManager.LayoutParams.FLAG_DIM_BEHIND;
-        params.flags |= WindowManager.LayoutParams.FLAG_SECURE;
+        // Tele iOS — no FLAG_SECURE: screenshots of the PIN screen are allowed
         params.flags |= WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
         window.setAttributes(params);
         if (fingerprintView != null && fingerprintView.getVisibility() == View.VISIBLE) {

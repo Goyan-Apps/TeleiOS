@@ -628,7 +628,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         Context context = getContext();
         if (PasscodeHelper.hasPasscodeForAccount(pinAccount)) {
             new HiddenChatsPasscodeDialog(context, LocaleController.getString(R.string.HiddenChatsEnterPassword), () ->
-                    AndroidUtilities.runOnUIThread(() -> presentFragment(new HiddenAccountsActivity(true)))).show();
+                    AndroidUtilities.runOnUIThread(() -> presentFragment(new HiddenAccountsActivity(true))), false, true).show();
         } else {
             new HiddenChatsPasscodeDialog(context, LocaleController.getString(R.string.HiddenAccountsSetupHint), LocaleController.getString(R.string.HiddenAccountsConfirmHint), (java.util.function.Consumer<String>) pin -> {
                 PasscodeHelper.setPasscodeForAccount(pin, pinAccount);

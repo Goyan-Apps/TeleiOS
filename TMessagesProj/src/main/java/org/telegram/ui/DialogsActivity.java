@@ -3224,12 +3224,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             public void showActionMode(boolean animated, View extraView, View showingView, View[] hidingViews, boolean[] hideView, View translationView, int translation) {
                 super.showActionMode(animated, extraView, showingView, hidingViews, hideView, translationView, translation);
                 animatorActionModeVisible.setValue(true, animated);
+                applyMainHeaderState();
             }
 
             @Override
             public void hideActionMode() {
                 super.hideActionMode();
                 animatorActionModeVisible.setValue(false, true);
+                applyMainHeaderState();
             }
         };
         actionBar.setAllowOverlayTitle(true);
@@ -9185,7 +9187,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         boolean enabled = !onlySelect
             && initialDialogsType == DIALOGS_TYPE_DEFAULT
             && !isArchive()
-            && MainHeaderConfig.featureEnabled();
+            && MainHeaderConfig.featureEnabled()
+            // Tele iOS — while chats are selected the floating capsules step
+            // aside so the action-mode row (mute / download / delete / menu)
+            // is fully visible; they return when selection ends
+            && !actionBar.isActionModeShowed();
         if (mainHeaderCapsulesView != null) {
             mainHeaderCapsulesView.setVisibility(enabled ? View.VISIBLE : View.GONE);
             if (enabled) {

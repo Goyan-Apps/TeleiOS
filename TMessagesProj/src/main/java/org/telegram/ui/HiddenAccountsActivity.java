@@ -173,7 +173,7 @@ public class HiddenAccountsActivity extends BaseFragment {
                 getNotificationCenter().postNotificationName(NotificationCenter.mainUserInfoChanged);
                 rebuildRows();
                 BulletinFactory.of(this).createSimpleBulletin(R.raw.chats_infotip, LocaleController.getString(R.string.HiddenChatsHiddenToast)).show();
-            }).show();
+            }, false, true).show();
         });
         listLayout.addView(disablePin, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
     }
@@ -198,7 +198,7 @@ public class HiddenAccountsActivity extends BaseFragment {
                 new HiddenChatsPasscodeDialog(getParentActivity(), LocaleController.getString(R.string.HiddenChatsEnterPassword), () -> {
                     unlocked = true;
                     rebuildRows();
-                }).show();
+                }, false, true).show();
             } else {
                 finishFragment();
             }
