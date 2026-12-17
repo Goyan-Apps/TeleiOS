@@ -486,6 +486,7 @@ public class ChatActivity extends BaseFragment implements
     private final static int nkheaderbtn_upgrade = 2007;
 
     private final static int nkheaderbtn_hide_title = 2029;
+    private final static int nkheaderbtn_proxy = 2044;
 
     // shared with actionbar
     private final static int nkbtn_translate = 2008;
@@ -4523,6 +4524,8 @@ public class ChatActivity extends BaseFragment implements
                     presentFragment(TopicCreateFragment.create(-dialog_id, 0).setOpenInChatActivity(ChatActivity.this));
                 } else if (id == 888) {
                     dumpCanvas();
+                } else if (id == nkheaderbtn_proxy) {
+                    presentFragment(new ProxyListActivity());
                 } else if (id == 889) {
                     sendDebugRichMessage();
                 } else {
@@ -5129,6 +5132,8 @@ public class ChatActivity extends BaseFragment implements
 
         if (BuildConfig.DEBUG && headerItem != null) {
             headerItem.lazilyAddSubItem(888, R.drawable.menu_download_round, "Dump Canvas");
+            // Tele iOS — quick access to the proxy page from the avatar menu
+            headerItem.lazilyAddSubItem(nkheaderbtn_proxy, R.drawable.outline_shield_plain_24, getString(R.string.ProxySettings));
         }
 
         actionModeViews.clear();

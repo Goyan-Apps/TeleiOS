@@ -4870,6 +4870,7 @@ public class AndroidUtilities {
         buttonView.setOnClickListener(v -> {
             SharedPreferences.Editor editor = MessagesController.getGlobalMainSettings().edit();
             editor.putBoolean("proxy_enabled", true);
+            editor.putBoolean("proxy_user_disabled", false);
             settings.toSharedPreferences(editor);
             editor.commit();
 

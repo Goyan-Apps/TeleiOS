@@ -1486,7 +1486,10 @@ public class SharedConfig {
         }
 
         SharedPreferences preferences = MessagesController.getGlobalMainSettings();
-        preferences.edit().putBoolean("proxy_enabled", enable).apply();
+        // Tele iOS — remember a manual OFF so no automatic flow re-enables the
+        // proxy behind the user's back on the next launch
+        preferences.edit().putBoolean("proxy_enabled", enable)
+                .putBoolean("proxy_user_disabled", !enable).apply();
 
         ProxyInfo finalInfo = currentProxy;
         boolean finalEnable = enable;
@@ -1561,6 +1564,15 @@ public class SharedConfig {
         if (currentProxy == null && proxySettings.isValid()) {
             ProxyInfo info = currentProxy = new ProxyInfo(proxySettings);
             proxyList.add(0, info);
+        }
+        // Tele iOS — the user turned the proxy switch off: keep it off across
+        // restarts even if some automatic flow flipped proxy_enabled back on
+        if (preferences.getBoolean("proxy_user_disabled", false) && preferences.getBoolean("proxy_enabled", false)) {
+            preferences.edit().putBoolean("proxy_enabled", false).apply();
+            AndroidUtilities.runOnUIThread(() -> {
+                ConnectionsManager.setProxySettings(false, null);
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxySettingsChanged);
+            });
         }
     }
 

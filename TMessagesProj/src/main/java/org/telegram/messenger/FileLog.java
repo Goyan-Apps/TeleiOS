@@ -341,6 +341,33 @@ public class FileLog {
         } catch (Exception e) {
             e.printStackTrace();
         }
+        // Tele iOS — bound the logs folder: a dated .txt + _mtproto/_net file is
+        // written on every launch and nothing pruned them, so the "Logs" entry on
+        // the Storage page grew past 1 GB. Keep the 7 newest files besides the
+        // current session's and at most 64 MB total; the rest is deleted here.
+        try {
+            File logsDir = AndroidUtilities.getLogsDir();
+            File[] files = logsDir == null ? null : logsDir.listFiles();
+            if (files != null) {
+                java.util.Arrays.sort(files, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+                long total = 0;
+                int kept = 0;
+                for (File f : files) {
+                    long len = f.length();
+                    boolean isCurrent = f.equals(currentFile) || f.equals(tlRequestsFile) || f.equals(networkFile) || f.equals(tonlibFile);
+                    if (!isCurrent) {
+                        kept++;
+                    }
+                    if (!isCurrent && (kept > 7 || total + len > 64L * 1024 * 1024)) {
+                        f.delete();
+                        continue;
+                    }
+                    total += len;
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
         try {
             logQueue = new DispatchQueue2("logQueue");
             currentFile.createNewFile();
