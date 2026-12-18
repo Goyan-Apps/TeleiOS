@@ -62,6 +62,9 @@ public class ProxyRotationController implements NotificationCenter.NotificationC
         if (!SharedConfig.proxyRotationEnabled) {
             return;
         }
+        if (MessagesController.getGlobalMainSettings().getBoolean("proxy_user_disabled", false)) {
+            return;
+        }
 
         List<SharedConfig.ProxyInfo> sortedList = new ArrayList<>(SharedConfig.proxyList);
         Collections.sort(sortedList, (o1, o2) -> Long.compare(o1.ping, o2.ping));

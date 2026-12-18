@@ -453,6 +453,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
         instance = this;
         ApplicationLoader.postInitApplication();
+        SharedConfig.enforceProxyUserDisabled();
         AndroidUtilities.checkDisplaySize(this, getResources().getConfiguration());
         currentAccount = UserConfig.selectedAccount;
         if (BuildVars.DEBUG_VERSION || BuildVars.DEBUG_PRIVATE_VERSION) {
@@ -7486,6 +7487,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     @Override
     protected void onResume() {
         super.onResume();
+        SharedConfig.enforceProxyUserDisabled();
         // Tele iOS: re-assert the custom status bar — the system may have re-shown the
         // real bar while we were backgrounded, and the overlay must recover without
         // any user interaction (no Studio toggle needed).

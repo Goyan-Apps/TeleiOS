@@ -1567,13 +1567,32 @@ public class SharedConfig {
         }
         // Tele iOS — the user turned the proxy switch off: keep it off across
         // restarts even if some automatic flow flipped proxy_enabled back on
-        if (preferences.getBoolean("proxy_user_disabled", false) && preferences.getBoolean("proxy_enabled", false)) {
-            preferences.edit().putBoolean("proxy_enabled", false).apply();
-            AndroidUtilities.runOnUIThread(() -> {
-                ConnectionsManager.setProxySettings(false, null);
-                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxySettingsChanged);
-            });
+        enforceProxyUserDisabled();
+    }
+
+    public static void enforceProxyUserDisabled() {
+        try {
+            SharedPreferences preferences = MessagesController.getGlobalMainSettings();
+            if (preferences.getBoolean("proxy_user_disabled", false) && preferences.getBoolean("proxy_enabled", false)) {
+                preferences.edit().putBoolean("proxy_enabled", false).apply();
+                AndroidUtilities.runOnUIThread(() -> {
+                    ConnectionsManager.setProxySettings(false, null);
+                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxySettingsChanged);
+                });
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
         }
+    }
+
+    static {
+        // Tele iOS — re-apply the manual-OFF latch whenever any flow touches the
+        // proxy settings, so the switch can never silently flip back on
+        NotificationCenter.getGlobalInstance().addObserver((id, account, args) -> {
+            if (id == NotificationCenter.proxySettingsChanged) {
+                enforceProxyUserDisabled();
+            }
+        }, NotificationCenter.proxySettingsChanged);
     }
 
     public static void saveProxyList() {

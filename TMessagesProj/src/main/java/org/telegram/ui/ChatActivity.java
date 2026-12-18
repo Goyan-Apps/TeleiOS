@@ -3190,6 +3190,7 @@ public class ChatActivity extends BaseFragment implements
         // na: unread count
         getNotificationCenter().addObserver(this, NotificationCenter.dialogsUnreadCounterChanged);
         getNotificationCenter().addObserver(this, NotificationCenter.hiddenChatsLocked);
+        getNotificationCenter().addObserver(this, NotificationCenter.iosIncomingMessagesReceived);
         NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.turboChatSettingsChanged);
 
         if (chatMode != MODE_SCHEDULED) {
@@ -3717,6 +3718,7 @@ public class ChatActivity extends BaseFragment implements
 
         // na: unread count
         getNotificationCenter().removeObserver(this, NotificationCenter.dialogsUnreadCounterChanged);
+        getNotificationCenter().removeObserver(this, NotificationCenter.iosIncomingMessagesReceived);
         getNotificationCenter().removeObserver(this, NotificationCenter.hiddenChatsLocked);
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.turboChatSettingsChanged);
 
@@ -22791,6 +22793,32 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
+    // Tele iOS — send/receive sounds for chats, groups and bots (channels excluded)
+
+    private boolean isNormalChatForSounds() {
+        return currentChat == null || !ChatObject.isChannel(currentChat) || ChatObject.isMegagroup(currentChat);
+    }
+
+    private void onIncomingMessagesForSound(long dialogId, ArrayList<MessageObject> arr) {
+        if (!NaConfig.INSTANCE.getIosMessageSounds().Bool() || isPaused || arr == null || arr.isEmpty()) {
+            return;
+        }
+        if (dialogId != getDialogId() || !isNormalChatForSounds()) {
+            return;
+        }
+        boolean incoming = false;
+        for (int a = 0; a < arr.size(); a++) {
+            MessageObject m = arr.get(a);
+            if (m != null && !m.isOut() && m.getDialogId() == dialogId) {
+                incoming = true;
+                break;
+            }
+        }
+        if (incoming) {
+            org.telegram.messenger.MessageSoundPlayer.getInstance().playReceive(getContext());
+        }
+    }
+
     private void didReceivedNotification_messagesDidLoad(int id, int account, final Object... args) {
         int guid = (Integer) args[10];
         if (guid != classGuid) {
@@ -24673,11 +24701,17 @@ public class ChatActivity extends BaseFragment implements
             if ((Long) args[1] != getQuickReplyId()) return;
             ArrayList<Integer> markAsDeletedMessages = (ArrayList<Integer>) args[0];
             processDeletedMessages(markAsDeletedMessages, 0, false);
+        } else if (id == NotificationCenter.iosIncomingMessagesReceived) {
+            onIncomingMessagesForSound((Long) args[0], (ArrayList<MessageObject>) args[1]);
         } else if (id == NotificationCenter.messageReceivedByServer) {
             onSavedMessagesForwardConfirmed(args);
             Boolean scheduled = (Boolean) args[6];
             if (scheduled != (chatMode == MODE_SCHEDULED)) {
                 return;
+            }
+            // Tele iOS — send sound once the outgoing message is confirmed
+            if (NaConfig.INSTANCE.getIosMessageSounds().Bool() && !isPaused && isNormalChatForSounds()) {
+                org.telegram.messenger.MessageSoundPlayer.getInstance().playSend(getContext());
             }
             Integer msgId = (Integer) args[0];
             MessageObject obj = messagesDict[0].get(msgId);

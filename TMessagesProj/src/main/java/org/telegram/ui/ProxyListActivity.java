@@ -810,6 +810,10 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
 
             updateRows(false);
         } else if (id == NotificationCenter.proxySettingsChanged) {
+            // Tele iOS — re-read the persisted switch state (latch-aware)
+            SharedPreferences prefs = MessagesController.getGlobalMainSettings();
+            useProxySettings = prefs.getBoolean("proxy_enabled", false) && !SharedConfig.proxyList.isEmpty()
+                    && !prefs.getBoolean("proxy_user_disabled", false);
             updateRows(true);
         } else if (id == NotificationCenter.didUpdateConnectionState) {
             int state = ConnectionsManager.getInstance(account).getConnectionState();

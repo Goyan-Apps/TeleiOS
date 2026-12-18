@@ -5250,12 +5250,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
             if (lastTime != duration) {
                 String str = AndroidUtilities.formatShortDuration((int) duration);
-                if (NaConfig.INSTANCE.getIosMediaSizePill().Bool()) {
-                    TLRPC.Document videoDoc = currentMessageObject.getDocument();
-                    if (videoDoc != null && videoDoc.size > 0) {
-                        str = String.format("%s, %s", str, AndroidUtilities.formatFileSize(videoDoc.size));
-                    }
-                }
+                // Tele iOS — single videos show the duration only, no size pill
                 infoWidth = (int) Math.ceil(Theme.chat_infoPaint.measureText(str));
                 infoLayout = new StaticLayout(str, Theme.chat_infoPaint, infoWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false);
                 lastTime = duration;
@@ -5292,6 +5287,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             if (lastTime != duration) {
                 lastTime = duration;
                 String timeString = AndroidUtilities.formatLongDuration((int) duration);
+                // Tele iOS — video messages show the media size in the duration pill
+                if (document != null && document.size > 0) {
+                    timeString = String.format("%s · %s", timeString, AndroidUtilities.formatFileSize(document.size));
+                }
                 timeWidthAudio = (int) Math.ceil(Theme.chat_timePaint.measureText(timeString));
                 durationLayout = new StaticLayout(timeString, Theme.chat_timePaint, timeWidthAudio, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false);
             }
@@ -5339,6 +5338,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 if (lastTime != duration) {
                     lastTime = duration;
                     String timeString = AndroidUtilities.formatLongDuration((int) duration);
+                    // Tele iOS — voice messages show the media size next to the duration
+                    if (documentAttach != null && documentAttach.size > 0) {
+                        timeString = String.format("%s · %s", timeString, AndroidUtilities.formatFileSize(documentAttach.size));
+                    }
                     timeWidthAudio = (int) Math.ceil(Theme.chat_audioTimePaint.measureText(timeString));
                     durationLayout = new StaticLayout(timeString, Theme.chat_audioTimePaint, timeWidthAudio, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false);
                 }
@@ -5352,7 +5355,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 if (lastTime != currentProgress) {
                     lastTime = currentProgress;
                     String timeString = AndroidUtilities.formatShortDuration(currentProgress, (int) duration);
-                    timeString = String.format("%s・%s", timeString, AndroidUtilities.formatFileSize(documentAttach.size));
+                    // Tele iOS — GIFs show the duration only, no size
                     int timeWidth = (int) Math.ceil(Theme.chat_audioTimePaint.measureText(timeString));
                     durationLayout = new StaticLayout(timeString, Theme.chat_audioTimePaint, timeWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false);
                 }

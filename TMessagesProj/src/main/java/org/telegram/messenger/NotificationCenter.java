@@ -53,6 +53,7 @@ public class NotificationCenter {
     public static final int didLoadSendAsPeers = totalEvents++;
     public static final int updateDefaultSendAsPeer = totalEvents++;
     public static final int messagesDidLoadWithoutProcess = totalEvents++;
+    public static final int iosIncomingMessagesReceived = totalEvents++;
     public static final int loadingMessagesFailed = totalEvents++;
     public static final int messageReceivedByAck = totalEvents++;
     public static final int messageReceivedByServer = totalEvents++;

@@ -1583,20 +1583,26 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         checkActionBar(animated);
     }
 
+    // Tele iOS — group the member count by thousands: 12,345 instead of 12345
+    private static String pluralCount(String key, int count) {
+        return LocaleController.formatPluralString(key, count).replace(String.format("%d", count), String.format("%,d", count));
+    }
+
     public static CharSequence getChatSubtitle(TLRPC.Chat chat, TLRPC.ChatFull info, int onlineCount) {
         CharSequence newSubtitle = null;
         if (ChatObject.isChannel(chat)) {
             if (info != null && info.participants_count != 0) {
                 if (chat.megagroup) {
                     if (onlineCount > 1) {
-                        newSubtitle = String.format("%s, %s", LocaleController.formatPluralString("Members", info.participants_count), LocaleController.formatPluralString("OnlineCount", Math.min(onlineCount, info.participants_count)));
+                        newSubtitle = String.format("%s, %s", pluralCount("Members", info.participants_count), LocaleController.formatPluralString("OnlineCount", Math.min(onlineCount, info.participants_count)));
                     } else {
-                        newSubtitle = LocaleController.formatPluralString("Members", info.participants_count);
+                        newSubtitle = pluralCount("Members", info.participants_count);
                     }
                 } else {
                     int[] result = new int[1];
-                    boolean ignoreShort = AndroidUtilities.isAccessibilityScreenReaderEnabled();
-                    String shortNumber = ignoreShort ? String.valueOf(result[0] = info.participants_count) : LocaleController.formatShortNumber(info.participants_count, result);
+                    result[0] = info.participants_count;
+                    // Tele iOS — full count with separators instead of 12.3K
+                    String shortNumber = String.format("%,d", info.participants_count);
                     if (chat.megagroup) {
                         newSubtitle = LocaleController.formatPluralString("Members", result[0]).replace(String.format("%d", result[0]), shortNumber);
                     } else {
@@ -1635,9 +1641,9 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                     count = info.participants.participants.size();
                 }
                 if (onlineCount > 1 && count != 0) {
-                    newSubtitle = String.format("%s, %s", LocaleController.formatPluralString("Members", count), LocaleController.formatPluralString("OnlineCount", onlineCount));
+                    newSubtitle = String.format("%s, %s", pluralCount("Members", count), LocaleController.formatPluralString("OnlineCount", onlineCount));
                 } else {
-                    newSubtitle = LocaleController.formatPluralString("Members", count);
+                    newSubtitle = pluralCount("Members", count);
                 }
             }
         }

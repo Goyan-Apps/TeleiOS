@@ -22435,6 +22435,11 @@ public class MessagesController extends BaseController implements NotificationCe
         final boolean quickReplies = mode == ChatActivity.MODE_QUICK_REPLIES;
         final boolean welcomeMessages = mode == ChatActivity.MODE_WELCOME_MESSAGES;
 
+        // Tele iOS — fresh messages arrived for this dialog (used for the receive sound)
+        if (!scheduled && !quickReplies && !welcomeMessages) {
+            getNotificationCenter().postNotificationName(NotificationCenter.iosIncomingMessagesReceived, dialogId, messages);
+        }
+
         boolean isEncryptedChat = DialogObject.isEncryptedDialog(dialogId);
         MessageObject lastMessage = null;
         long channelId = 0;

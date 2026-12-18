@@ -173,6 +173,12 @@ object NaConfig {
             ConfigItem.configTypeBool,
             true
         )
+    val iosMessageSounds =
+        addConfig(
+            "IosMessageSounds",
+            ConfigItem.configTypeBool,
+            true
+        )
     val iosBookmarkBesideButton =
         addConfig(
             "IosBookmarkBesideButton",
