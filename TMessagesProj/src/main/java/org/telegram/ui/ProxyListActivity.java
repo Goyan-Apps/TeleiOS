@@ -392,6 +392,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     private final static int na_menu_add_import_from_clipboard = 1003;
     private final static int na_menu_retest_ping = 1004;
     private final static int na_menu_delete_all = 1005;
+    private final static int na_menu_proxy_trace = 1007;
     private final static int na_menu_delete_unavailable = 1006;
 
     @Override
@@ -469,6 +470,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     });
         });
 
+        otherItem.addSubItem(na_menu_proxy_trace, "Proxy Trace").setOnClickListener(v -> showProxyTraceDialog());
+
         listAdapter = new ListAdapter(context);
 
         fragmentView = new FrameLayout(context);
@@ -511,6 +514,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 editor.putBoolean("proxy_enabled", useProxySettings);
                 editor.putBoolean("proxy_user_disabled", !useProxySettings);
                 editor.commit();
+                SharedConfig.proxyTrace("use_proxy_toggle -> " + useProxySettings);
 
                 ConnectionsManager.setProxySettings(useProxySettings, SharedConfig.currentProxy.settings);
                 NotificationCenter.getGlobalInstance().removeObserver(ProxyListActivity.this, NotificationCenter.proxySettingsChanged);
@@ -543,6 +547,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 editor.putBoolean("proxy_enabled", useProxySettings);
                 editor.putBoolean("proxy_user_disabled", false);
                 editor.commit();
+                SharedConfig.proxyTrace("proxy_row_tapped");
                 SharedConfig.currentProxy = info;
                 for (int a = proxyStartRow; a < proxyEndRow; a++) {
                     RecyclerListView.Holder holder = (RecyclerListView.Holder) listView.findViewHolderForAdapterPosition(a);
@@ -797,6 +802,40 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     }
 
     @Override
+    // Tele iOS — show the proxy trace file (identifies what re-enables the proxy)
+    private void showProxyTraceDialog() {
+        Context context = getParentActivity();
+        if (context == null) {
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        try {
+            java.io.File file = new java.io.File(org.telegram.messenger.ApplicationLoader.applicationContext.getFilesDir(), "proxy_trace.txt");
+            java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.FileReader(file));
+            String line;
+            while ((line = reader.readLine()) != null) {
+                sb.append(line).append('\n');
+            }
+            reader.close();
+            if (sb.length() == 0) {
+                sb.append("empty");
+            }
+        } catch (Exception e) {
+            sb.append("no trace yet");
+        }
+        org.telegram.ui.AlertDialog.Builder builder = new org.telegram.ui.AlertDialog.Builder(context, getResourceProvider());
+        builder.setTitle("Proxy Trace");
+        android.widget.TextView textView = new android.widget.TextView(context);
+        textView.setText(sb.toString());
+        textView.setTextSize(10);
+        textView.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(12), AndroidUtilities.dp(16), AndroidUtilities.dp(12));
+        android.widget.ScrollView scrollView = new android.widget.ScrollView(context);
+        scrollView.addView(textView);
+        builder.setView(scrollView);
+        builder.setNegativeButton(LocaleController.getString("OK", R.string.OK), null);
+        showDialog(builder.create());
+    }
+
     public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.proxyChangedByRotation) {
             listView.forAllChild(view -> {

@@ -237,6 +237,7 @@ public class ProxySettingsActivity extends BaseFragment {
                     if (addingNewProxy) {
                         SharedConfig.addProxy(currentProxyInfo);
                         SharedConfig.currentProxy = currentProxyInfo;
+                        SharedConfig.proxyTrace("add_proxy_enable");
                         editor.putBoolean("proxy_enabled", true);
                         editor.putBoolean("proxy_user_disabled", false);
                         enabled = true;

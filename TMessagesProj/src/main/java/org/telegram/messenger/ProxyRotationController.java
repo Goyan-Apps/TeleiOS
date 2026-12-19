@@ -73,6 +73,7 @@ public class ProxyRotationController implements NotificationCenter.NotificationC
                 continue;
             }
 
+            SharedConfig.proxyTrace("rotation_enable");
             SharedPreferences.Editor editor = MessagesController.getGlobalMainSettings().edit();
             editor.putBoolean("proxy_enabled", true);
             info.settings.toSharedPreferences(editor);

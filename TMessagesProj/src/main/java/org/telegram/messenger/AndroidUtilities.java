@@ -4868,6 +4868,7 @@ public class AndroidUtilities {
         final ButtonWithCounterView buttonView = new ButtonWithCounterView(activity, null).setRound();
         buttonView.setText(getString(R.string.ConnectingConnectProxy));
         buttonView.setOnClickListener(v -> {
+            SharedConfig.proxyTrace("connect_button");
             SharedPreferences.Editor editor = MessagesController.getGlobalMainSettings().edit();
             editor.putBoolean("proxy_enabled", true);
             editor.putBoolean("proxy_user_disabled", false);

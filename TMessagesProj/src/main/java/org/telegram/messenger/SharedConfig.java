@@ -1574,6 +1574,7 @@ public class SharedConfig {
         try {
             SharedPreferences preferences = MessagesController.getGlobalMainSettings();
             if (preferences.getBoolean("proxy_user_disabled", false) && preferences.getBoolean("proxy_enabled", false)) {
+                proxyTrace("enforce_reverted");
                 preferences.edit().putBoolean("proxy_enabled", false).apply();
                 AndroidUtilities.runOnUIThread(() -> {
                     ConnectionsManager.setProxySettings(false, null);
@@ -1583,6 +1584,70 @@ public class SharedConfig {
         } catch (Exception e) {
             FileLog.e(e);
         }
+    }
+
+    // Tele iOS — append-only trace of every proxy decision with a stack, so any
+    // hidden flow that re-enables the proxy can be identified from the log file
+    public static void proxyTrace(String event) {
+        try {
+            SharedPreferences p = MessagesController.getGlobalMainSettings();
+            StringBuilder sb = new StringBuilder();
+            sb.append(new java.text.SimpleDateFormat("MM-dd HH:mm:ss.SSS", java.util.Locale.US)
+                    .format(new java.util.Date(System.currentTimeMillis())))
+                    .append(" | ").append(event)
+                    .append(" | enabled=").append(p.getBoolean("proxy_enabled", false))
+                    .append(" latch=").append(p.getBoolean("proxy_user_disabled", false))
+                    .append('\n');
+            StackTraceElement[] st = new Throwable().getStackTrace();
+            for (int i = 1; i < Math.min(st.length, 7); i++) {
+                sb.append("    at ").append(st[i].toString()).append('\n');
+            }
+            sb.append('\n');
+            String content = sb.toString();
+            java.io.File file = new File(ApplicationLoader.applicationContext.getFilesDir(), "proxy_trace.txt");
+            if (file.length() + content.length() > 48000) {
+                byte[] old = new byte[(int) file.length()];
+                java.io.FileInputStream in = new java.io.FileInputStream(file);
+                in.read(old);
+                in.close();
+                String tail = new String(old);
+                tail = tail.substring(Math.max(0, tail.length() - 24000));
+                file.delete();
+                java.io.FileOutputStream out = new java.io.FileOutputStream(file);
+                out.write((tail + content).getBytes());
+                out.close();
+            } else {
+                java.io.FileOutputStream out = new java.io.FileOutputStream(file, true);
+                out.write(content.getBytes());
+                out.close();
+            }
+        } catch (Throwable ignore) {
+        }
+    }
+
+    private static final android.os.Handler proxyTraceHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static boolean proxyTraceLastEnabled;
+    private static boolean proxyTraceStarted;
+
+    public static void startProxyTracePoller() {
+        if (proxyTraceStarted) {
+            return;
+        }
+        proxyTraceStarted = true;
+        proxyTraceLastEnabled = MessagesController.getGlobalMainSettings().getBoolean("proxy_enabled", false);
+        final Runnable[] r = new Runnable[1];
+        r[0] = () -> {
+            try {
+                boolean now = MessagesController.getGlobalMainSettings().getBoolean("proxy_enabled", false);
+                if (now != proxyTraceLastEnabled) {
+                    proxyTrace("POLL_FLIP " + proxyTraceLastEnabled + " -> " + now);
+                    proxyTraceLastEnabled = now;
+                }
+            } catch (Throwable ignore) {
+            }
+            proxyTraceHandler.postDelayed(r[0], 1200);
+        };
+        proxyTraceHandler.postDelayed(r[0], 1200);
     }
 
     static {
