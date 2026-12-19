@@ -454,7 +454,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         instance = this;
         ApplicationLoader.postInitApplication();
         SharedConfig.enforceProxyUserDisabled();
-        SharedConfig.proxyTrace("launch_onCreate");
+        SharedConfig.proxyTrace("=== APP START ===");
         SharedConfig.startProxyTracePoller();
         AndroidUtilities.checkDisplaySize(this, getResources().getConfiguration());
         currentAccount = UserConfig.selectedAccount;

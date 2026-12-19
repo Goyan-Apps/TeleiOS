@@ -809,32 +809,104 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         if (context == null) {
             return;
         }
-        StringBuilder sb = new StringBuilder();
+        String full;
         try {
             java.io.File file = new java.io.File(org.telegram.messenger.ApplicationLoader.applicationContext.getFilesDir(), "proxy_trace.txt");
             java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.FileReader(file));
+            StringBuilder sb = new StringBuilder();
             String line;
             while ((line = reader.readLine()) != null) {
                 sb.append(line).append('\n');
             }
             reader.close();
-            if (sb.length() == 0) {
-                sb.append("empty");
+            full = sb.toString();
+            if (full.trim().isEmpty()) {
+                full = "empty";
             }
         } catch (Exception e) {
-            sb.append("no trace yet");
+            full = "no trace yet";
         }
+        int pollFlips = countOccurrences(full, " | POLL_FLIP ");
+        int arms = countOccurrences(full, " | set_proxy_settings enable=true");
+        int pills = countOccurrences(full, " | pill_connecting_to_proxy");
+        int toggles = countOccurrences(full, " | use_proxy_toggle");
+        StringBuilder viewText = new StringBuilder();
+        viewText.append("== SUMMARY ==\n");
+        viewText.append("native proxy arms (enable=true): ").append(arms).append('\n');
+        viewText.append("pref flips seen by poller: ").append(pollFlips).append('\n');
+        viewText.append("'Connecting to proxy' shown: ").append(pills).append('\n');
+        viewText.append("switch toggles recorded: ").append(toggles).append('\n');
+        viewText.append("(newest events at top)\n\n");
+        String lastArm = findLastBlock(full, "enable=true");
+        if (!lastArm.isEmpty()) {
+            viewText.append("== LAST ARM ==\n").append(lastArm).append('\n');
+        }
+        viewText.append("== FULL TRACE (newest first) ==\n\n");
+        viewText.append(newestFirst(full));
         org.telegram.ui.ActionBar.AlertDialog.Builder builder = new org.telegram.ui.ActionBar.AlertDialog.Builder(context, getResourceProvider());
         builder.setTitle("Proxy Trace");
         android.widget.TextView textView = new android.widget.TextView(context);
-        textView.setText(sb.toString());
+        textView.setText(viewText.toString());
         textView.setTextSize(10);
         textView.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(12), AndroidUtilities.dp(16), AndroidUtilities.dp(12));
         android.widget.ScrollView scrollView = new android.widget.ScrollView(context);
         scrollView.addView(textView);
         builder.setView(scrollView);
+        builder.setPositiveButton("Copy All", (d, w) -> {
+            try {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("proxy_trace", viewText.toString()));
+                android.widget.Toast.makeText(context, "Copied", android.widget.Toast.LENGTH_SHORT).show();
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        });
         builder.setNegativeButton(LocaleController.getString("OK", R.string.OK), null);
         showDialog(builder.create());
+    }
+
+    private static int countOccurrences(String s, String key) {
+        int n = 0;
+        int i = 0;
+        while ((i = s.indexOf(key, i)) >= 0) {
+            n++;
+            i += key.length();
+        }
+        return n;
+    }
+
+    private static String findLastBlock(String s, String key) {
+        int idx = s.lastIndexOf(key);
+        if (idx < 0) {
+            return "";
+        }
+        int start = s.lastIndexOf('\n', idx);
+        int blockStart = s.lastIndexOf("\n\n", Math.max(0, start));
+        blockStart = blockStart < 0 ? 0 : blockStart + 2;
+        int end = s.indexOf("\n\n", idx);
+        end = end < 0 ? s.length() : end;
+        return s.substring(blockStart, end);
+    }
+
+    private static String newestFirst(String s) {
+        java.util.ArrayList<String> blocks = new java.util.ArrayList<>();
+        int start = 0;
+        while (start < s.length()) {
+            int end = s.indexOf("\n\n", start);
+            if (end < 0) {
+                end = s.length();
+            }
+            String block = s.substring(start, end).trim();
+            if (!block.isEmpty()) {
+                blocks.add(block);
+            }
+            start = end + 2;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = blocks.size() - 1; i >= 0; i--) {
+            sb.append(blocks.get(i)).append("\n\n");
+        }
+        return sb.toString();
     }
 
     @Override

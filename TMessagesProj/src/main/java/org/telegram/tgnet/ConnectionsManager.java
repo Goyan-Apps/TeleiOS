@@ -1035,6 +1035,7 @@ public class ConnectionsManager extends BaseController {
     }
 
     public static void setProxySettings(boolean enabled, ProxySettings settings) {
+        SharedConfig.proxyTrace("set_proxy_settings enable=" + enabled);
         String address = "";
         int port = 0;
         String username = "";

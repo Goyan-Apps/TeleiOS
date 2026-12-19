@@ -1481,6 +1481,7 @@ public class SharedConfig {
     }
 
     public static void setProxyEnable(boolean enable) {
+        proxyTrace("setProxyEnable -> " + enable);
         if (enable && currentProxy == null) {
             enable = false;
         }

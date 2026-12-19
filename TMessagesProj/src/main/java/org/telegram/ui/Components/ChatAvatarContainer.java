@@ -1870,6 +1870,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         } else if (currentConnectionState == ConnectionsManager.ConnectionStateUpdating) {
             title = getString(R.string.Updating);
         } else if (currentConnectionState == ConnectionsManager.ConnectionStateConnectingToProxy) {
+            SharedConfig.proxyTrace("pill_connecting_to_proxy");
             title = getString(R.string.ConnectingToProxy);
         }
         if (title == null) {
