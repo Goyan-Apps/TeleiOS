@@ -708,7 +708,7 @@ public class ConnectionsManager extends BaseController {
         // flag back on; the stray flag is corrected on disk right here.
         if (preferences.getBoolean("proxy_user_disabled", false)) {
             if (preferences.getBoolean("proxy_enabled", false)) {
-                proxyTrace("init_clamp_reverted");
+                SharedConfig.proxyTrace("init_clamp_reverted");
                 preferences.edit().putBoolean("proxy_enabled", false).apply();
             }
             SharedConfig.enforceProxyUserDisabled();

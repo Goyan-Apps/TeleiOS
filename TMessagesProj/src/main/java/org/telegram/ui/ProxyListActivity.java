@@ -801,10 +801,11 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         }
     }
 
-    @Override
     // Tele iOS — show the proxy trace file (identifies what re-enables the proxy)
+    @SuppressWarnings("unused")
     private void showProxyTraceDialog() {
         Context context = getParentActivity();
+
         if (context == null) {
             return;
         }
@@ -823,7 +824,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         } catch (Exception e) {
             sb.append("no trace yet");
         }
-        org.telegram.ui.AlertDialog.Builder builder = new org.telegram.ui.AlertDialog.Builder(context, getResourceProvider());
+        org.telegram.ui.ActionBar.AlertDialog.Builder builder = new org.telegram.ui.ActionBar.AlertDialog.Builder(context, getResourceProvider());
         builder.setTitle("Proxy Trace");
         android.widget.TextView textView = new android.widget.TextView(context);
         textView.setText(sb.toString());
@@ -836,6 +837,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         showDialog(builder.create());
     }
 
+    @Override
     public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.proxyChangedByRotation) {
             listView.forAllChild(view -> {
